@@ -25,6 +25,20 @@ aprovado → em serviço → pronto → entregue (a garantia começa a contar na
 problema, abra a ordem entregue e toque em **Abrir retorno (garantia)**.
 Para imprimir: botão **Imprimir** (A4) e **Etiqueta** (100 × 60 mm; ajuste o tamanho do papel na janela de impressão).
 
+### 1d. Criar as tabelas de estoque, compras e balcão (Etapa 3)
+
+Rode `supabase-oficina-estoque.sql` (SQL Editor → New query → cole → Run). Precisa ter rodado antes os arquivos
+base, produtos e os (1, 1b e 1c). Devem aparecer **4 linhas "ok"**.
+Depois, no app:
+- **Estoque**: saldo de cada peça; toque em um produto para dar entrada, saída ou fazer a contagem. O botão
+  "Copiar lista de reposição" monta, por fornecedor, o que está abaixo do estoque mínimo.
+- **Compras**: quando chegar mercadoria, registre a compra. O estoque aumenta e o preço de custo do produto é atualizado.
+- **Balcão (vendas)**: venda de produto pronto sem ordem de serviço; baixa o estoque e imprime recibo.
+- **Fornecedores**: cadastro com contato e WhatsApp (os que já aparecem nos produtos entram sozinhos).
+- Nas **ordens de serviço**, as peças saem do estoque quando a ordem passa para "Em serviço" e voltam se ela for
+  cancelada, reaberta ou excluída.
+- Todo movimento fica no histórico do produto e não pode ser apagado.
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:
