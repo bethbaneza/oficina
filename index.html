@@ -120,6 +120,8 @@ button{font-family:inherit}
 .item:hover{background:var(--n-50)}
 .item .t{font-weight:600;color:var(--navy-900);line-height:1.3;overflow:hidden;text-overflow:ellipsis}
 .item .d{font-size:13px;color:var(--n-500);line-height:1.35}
+.pfoto{width:56px;height:42px;object-fit:cover;border-radius:10px;background:var(--n-100);flex:none;border:1px solid var(--n-100)}
+.pfoto-g{display:block;width:100%;max-height:230px;object-fit:contain;border-radius:14px;background:var(--n-50);margin:0 0 12px}
 .avatar{width:42px;height:42px;border-radius:12px;background:var(--cyan-100);color:var(--blue-700);display:grid;place-items:center;font:700 16px var(--display);flex:none}
 .badge{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;background:var(--n-100);color:var(--n-500);font:600 11px var(--font);white-space:nowrap}
 .badge.good{background:var(--ok-soft);color:var(--ok-ink)}
@@ -550,6 +552,7 @@ async function abrirApp(user){
   }
   S.uid=user.id;S.email=user.email||"";
   try{await carregar();}catch(e){S.carregouErro=erroBanco(e);S.empresa=S.empresa||{};}
+  carregaFotosIdx();
   show("v-app");
   if(!location.hash||location.hash==="#")location.hash="#/inicio";
   rota();
@@ -1190,6 +1193,16 @@ function formServico(s,depois){
 const UNIDADES=[["un","unidade"],["pct","pacote"],["cx","caixa"],["kg","quilo"],["L","litro"],["m","metro"],["par","par"],["kit","kit"]];
 const CATALOGOS=[{id:"supersoldas",nome:"Super Soldas",desc:"Caixas, defletores, hélices, conexões, soldas e acessórios (catálogos Leve 2027, Importada, Pesada e Acessórios 2026)",arquivo:"produtos-super-soldas.json"}];
 const COL=new Intl.Collator("pt-BR",{numeric:true,sensitivity:"base"});
+/* fotos dos produtos do catálogo da Super Soldas: arquivos fotos-produtos/<código>.jpg, listados em indice.json */
+let FOTOS_IDX=null;
+async function carregaFotosIdx(){
+  if(FOTOS_IDX)return;
+  const s=new Set();
+  try{const r=await fetch("fotos-produtos/indice.json");if(r.ok)(await r.json()).forEach(c=>s.add(String(c)));}catch(e){}
+  FOTOS_IDX=s;
+}
+const fotoProd=p=>p&&p.cod_fornecedor&&FOTOS_IDX&&/super\s*soldas/i.test(p.fornecedor||"")&&FOTOS_IDX.has(String(p.cod_fornecedor))?"fotos-produtos/"+encodeURIComponent(p.cod_fornecedor)+".jpg":"";
+const miniFoto=p=>{const u=fotoProd(p);return u?`<img class="pfoto" src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">`:"";};
 const fmtQtd=n=>(+n||0).toLocaleString("pt-BR",{maximumFractionDigits:3});
 const nomeLinha=l=>l==="leve"?"Leve":l==="pesada"?"Pesada":"";
 let FP={q:"",cat:"",mont:"",linha:"",est:"",lim:100};
@@ -1227,8 +1240,8 @@ function telaProdutos(v){
     const mostra=lista.slice(0,FP.lim);
     const bd=p=>[nomeLinha(p.linha)&&`<span class="badge azul">${nomeLinha(p.linha)}</span>`,p.importado&&'<span class="badge">Importado</span>',p.ativo===false&&'<span class="badge">Inativo</span>'].filter(Boolean).join(" ");
     const est=p=>{const baixo=+p.estoque_minimo>0&&+p.estoque<+p.estoque_minimo;return `<span class="${baixo?"badge warn":""}">${esc(fmtQtd(p.estoque))} ${esc(p.unidade||"un")}</span>`;};
-    const mob=`<div class="list only-mob">${mostra.map(p=>`<div class="item" data-p="${esc(p.id)}"><span class="avatar">${IC("package")}</span><div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([p.cod_fornecedor&&"Cód. "+p.cod_fornecedor,p.medidas,p.montadora].filter(Boolean).join(" · "))}</div><div class="badges">${bd(p)}</div></div><div style="text-align:right;font-size:13px">${est(p)}<div class="sub">${esc(brl(p.preco_venda))}</div></div></div>`).join("")}</div>`;
-    const desk=`<div class="tblwrap only-desk"><table class="tbl-click"><thead><tr><th>Cód. fornecedor</th><th>Produto</th><th>Categoria</th><th>Medidas</th><th>Estoque</th><th>Preço de venda</th></tr></thead><tbody>${mostra.map(p=>`<tr data-p="${esc(p.id)}"><td><span class="cod">${esc(p.cod_fornecedor||"—")}</span></td><td><b>${esc(p.nome)}</b>${repete(p)?"":`<div class="sub">${esc(p.aplicacao.length>90?p.aplicacao.slice(0,88)+"…":p.aplicacao)}</div>`}<div class="badges">${bd(p)}</div></td><td>${esc(p.categoria)}</td><td style="white-space:nowrap">${esc(p.medidas||"—")}</td><td style="white-space:nowrap">${est(p)}</td><td style="white-space:nowrap">${esc(brl(p.preco_venda))}</td></tr>`).join("")}</tbody></table></div>`;
+    const mob=`<div class="list only-mob">${mostra.map(p=>`<div class="item" data-p="${esc(p.id)}">${miniFoto(p)||`<span class="avatar">${IC("package")}</span>`}<div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([p.cod_fornecedor&&"Cód. "+p.cod_fornecedor,p.medidas,p.montadora].filter(Boolean).join(" · "))}</div><div class="badges">${bd(p)}</div></div><div style="text-align:right;font-size:13px">${est(p)}<div class="sub">${esc(brl(p.preco_venda))}</div></div></div>`).join("")}</div>`;
+    const desk=`<div class="tblwrap only-desk"><table class="tbl-click"><thead><tr><th style="width:70px"></th><th>Cód. fornecedor</th><th>Produto</th><th>Categoria</th><th>Medidas</th><th>Estoque</th><th>Preço de venda</th></tr></thead><tbody>${mostra.map(p=>`<tr data-p="${esc(p.id)}"><td>${miniFoto(p)}</td><td><span class="cod">${esc(p.cod_fornecedor||"—")}</span></td><td><b>${esc(p.nome)}</b>${repete(p)?"":`<div class="sub">${esc(p.aplicacao.length>90?p.aplicacao.slice(0,88)+"…":p.aplicacao)}</div>`}<div class="badges">${bd(p)}</div></td><td>${esc(p.categoria)}</td><td style="white-space:nowrap">${esc(p.medidas||"—")}</td><td style="white-space:nowrap">${est(p)}</td><td style="white-space:nowrap">${esc(brl(p.preco_venda))}</td></tr>`).join("")}</tbody></table></div>`;
     v.querySelector("#lista").innerHTML=mob+desk+(lista.length>mostra.length?`<div style="margin-top:12px"><button class="btn sec block" id="mais">Mostrar mais ${Math.min(100,lista.length-mostra.length)} (faltam ${(lista.length-mostra.length).toLocaleString("pt-BR")})</button></div>`:"");
     v.querySelectorAll("#lista [data-p]").forEach(e=>e.onclick=()=>formProduto(S.produtos.find(p=>p.id===e.dataset.p),()=>telaProdutos(v)));
     const mais=v.querySelector("#mais");mais&&(mais.onclick=()=>{FP.lim+=100;desenha();});
@@ -1242,12 +1255,14 @@ function telaProdutos(v){
   v.querySelector("#novo").onclick=()=>formProduto(null,()=>telaProdutos(v));
   v.querySelector("#cat").onclick=()=>catalogoFornecedor(v);
   desenha();
+  if(!FOTOS_IDX)carregaFotosIdx().then(()=>{if(FOTOS_IDX.size&&v.isConnected&&location.hash.startsWith("#/produtos"))desenha();});
 }
 function formProduto(p,depois){
   const o=p||{nome:"",fornecedor:"",cod_fornecedor:"",codigo_interno:"",categoria:"",montadora:"",linha:"",importado:false,posicao:"",aplicacao:"",medidas:"",comprimento_mm:null,largura_mm:null,unidade:"un",estoque:0,estoque_minimo:0,preco_custo:null,preco_venda:null,localizacao:"",obs:"",ativo:true};
   const mv=n=>n==null||n===""?"":String(n).replace(".",",");
   const lista=(campo,id)=>`<datalist id="${id}">${[...new Set(S.produtos.map(z=>z[campo]).filter(Boolean))].sort((a,b)=>COL.compare(a,b)).map(c=>`<option value="${esc(c)}">`).join("")}</datalist>`;
   sheet(`<h2>${p?"Editar produto":"Novo produto"}</h2>
+    ${fotoProd(o)?`<img class="pfoto-g" src="${esc(fotoProd(o))}" alt="Foto do produto" onerror="this.remove()">`:""}
     <div class="f"><label for="pn">Nome do produto</label><input id="pn" value="${esc(o.nome)}" placeholder="Ex.: Caixa Palio Fire Inferior (Fiat)"></div>
     <div class="grid2"><div class="f"><label for="pf">Fornecedor</label><input id="pf" list="pflist" value="${esc(o.fornecedor)}" placeholder="Ex.: Super Soldas">${lista("fornecedor","pflist")}</div><div class="f"><label for="pc">Código do fornecedor</label><input id="pc" value="${esc(o.cod_fornecedor||"")}" placeholder="O código que ele usa"></div></div>
     <div class="grid2"><div class="f"><label for="pi">Código interno (opcional)</label><input id="pi" value="${esc(o.codigo_interno)}"></div><div class="f"><label for="pl">Localização no estoque</label><input id="pl" value="${esc(o.localizacao)}" placeholder="Ex.: Prateleira B2"></div></div>
@@ -1665,7 +1680,7 @@ async function telaOrdem(v,arg){
         const t=semAcento(fq).trim();
         if(!t){d.querySelector("#sl").innerHTML='<div class="item"><span class="sub">Digite para buscar entre os '+S.produtos.length.toLocaleString("pt-BR")+' produtos.</span></div>';return;}
         const l=S.produtos.filter(p=>p.ativo&&t.split(/\s+/).every(w=>p._b.includes(w))).slice(0,40);
-        d.querySelector("#sl").innerHTML=l.map(p=>`<div class="item" data-p="${esc(p.id)}"><div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([p.cod_fornecedor&&"cód. "+p.cod_fornecedor,p.fornecedor,+p.estoque>0?"estoque "+fmtQtd(p.estoque):""].filter(Boolean).join(" · "))}</div></div><b>${p.preco_venda==null?'<span class="sub">sem preço</span>':esc(brl(p.preco_venda))}</b></div>`).join("")||'<div class="item"><span class="sub">Nada encontrado.</span></div>';
+        d.querySelector("#sl").innerHTML=l.map(p=>`<div class="item" data-p="${esc(p.id)}">${miniFoto(p)}<div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([p.cod_fornecedor&&"cód. "+p.cod_fornecedor,p.fornecedor,+p.estoque>0?"estoque "+fmtQtd(p.estoque):""].filter(Boolean).join(" · "))}</div></div><b>${p.preco_venda==null?'<span class="sub">sem preço</span>':esc(brl(p.preco_venda))}</b></div>`).join("")||'<div class="item"><span class="sub">Nada encontrado.</span></div>';
         d.querySelectorAll("#sl [data-p]").forEach(e=>e.onclick=()=>{const p=S.produtos.find(z=>z.id===e.dataset.p);addItem({tipo:"produto",produto_id:p.id,descricao:p.nome+(p.cod_fornecedor?" (cód. "+p.cod_fornecedor+")":""),preco_unit:+p.preco_venda||0});toast("Adicionado: "+p.nome);});
       };
       d.querySelector("#sq").oninput=e=>{fq=e.target.value;des();};d.querySelector("#sok").onclick=closeSheet;des();
@@ -1954,7 +1969,7 @@ function buscaProdutoSheet(campo,onPick){
       const t=semAcento(fq).trim();
       if(!t){d.querySelector("#sl").innerHTML='<div class="item"><span class="sub">Digite para buscar entre os '+S.produtos.length.toLocaleString("pt-BR")+' produtos.</span></div>';return;}
       const l=S.produtos.filter(p=>p.ativo!==false&&t.split(/\s+/).every(w=>p._b.includes(w))).slice(0,40);
-      d.querySelector("#sl").innerHTML=l.map(p=>`<div class="item" data-p="${esc(p.id)}"><div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([p.cod_fornecedor&&"cód. "+p.cod_fornecedor,p.fornecedor,"estoque "+fmtQtd(p.estoque)].filter(Boolean).join(" · "))}</div></div><b>${p[campo]==null?'<span class="sub">sem preço</span>':esc(brl(p[campo]))}</b></div>`).join("")||'<div class="item"><span class="sub">Nada encontrado.</span></div>';
+      d.querySelector("#sl").innerHTML=l.map(p=>`<div class="item" data-p="${esc(p.id)}">${miniFoto(p)}<div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([p.cod_fornecedor&&"cód. "+p.cod_fornecedor,p.fornecedor,"estoque "+fmtQtd(p.estoque)].filter(Boolean).join(" · "))}</div></div><b>${p[campo]==null?'<span class="sub">sem preço</span>':esc(brl(p[campo]))}</b></div>`).join("")||'<div class="item"><span class="sub">Nada encontrado.</span></div>';
       d.querySelectorAll("#sl [data-p]").forEach(e=>e.onclick=()=>{const p=prodPorId(e.dataset.p);onPick(p);toast("Adicionado: "+p.nome);});
     };
     d.querySelector("#sq").oninput=e=>{fq=e.target.value;des();};d.querySelector("#sok").onclick=closeSheet;des();
@@ -2038,8 +2053,8 @@ function telaEstoque(v){
     if(!lista.length){v.querySelector("#lista").innerHTML=`<div class="empty"><p>${FE.f==="estoque"&&!FE.q?"Nenhum produto com estoque ainda. Registre uma compra ou use \"Todos os produtos\" para dar entrada manual.":"Nenhum produto encontrado."}</p></div>`;return;}
     const mostra=lista.slice(0,FE.lim);
     const bd=p=>`<span class="badge ${+p.estoque<0?"crit":abaixoMin(p)?"warn":+p.estoque>0?"good":""}">${esc(fmtQtd(p.estoque))} ${esc(p.unidade||"un")}</span>`;
-    const mob=`<div class="list only-mob">${mostra.map(p=>`<div class="item" data-p="${esc(p.id)}"><span class="avatar">${IC("package")}</span><div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([p.cod_fornecedor&&"Cód. "+p.cod_fornecedor,p.localizacao,+p.estoque_minimo>0&&"mínimo "+fmtQtd(p.estoque_minimo)].filter(Boolean).join(" · "))}</div></div>${bd(p)}</div>`).join("")}</div>`;
-    const desk=`<div class="tblwrap only-desk"><table class="tbl-click"><thead><tr><th>Cód. fornecedor</th><th>Produto</th><th>Localização</th><th style="text-align:right">Mínimo</th><th style="text-align:right">Estoque</th><th style="text-align:right">Custo</th></tr></thead><tbody>${mostra.map(p=>`<tr data-p="${esc(p.id)}"><td><span class="cod">${esc(p.cod_fornecedor||"—")}</span></td><td><b>${esc(p.nome)}</b></td><td>${esc(p.localizacao||"—")}</td><td style="text-align:right">${+p.estoque_minimo>0?esc(fmtQtd(p.estoque_minimo)):"—"}</td><td style="text-align:right;white-space:nowrap">${bd(p)}</td><td style="text-align:right;white-space:nowrap">${esc(brl(p.preco_custo))}</td></tr>`).join("")}</tbody></table></div>`;
+    const mob=`<div class="list only-mob">${mostra.map(p=>`<div class="item" data-p="${esc(p.id)}">${miniFoto(p)||`<span class="avatar">${IC("package")}</span>`}<div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([p.cod_fornecedor&&"Cód. "+p.cod_fornecedor,p.localizacao,+p.estoque_minimo>0&&"mínimo "+fmtQtd(p.estoque_minimo)].filter(Boolean).join(" · "))}</div></div>${bd(p)}</div>`).join("")}</div>`;
+    const desk=`<div class="tblwrap only-desk"><table class="tbl-click"><thead><tr><th style="width:70px"></th><th>Cód. fornecedor</th><th>Produto</th><th>Localização</th><th style="text-align:right">Mínimo</th><th style="text-align:right">Estoque</th><th style="text-align:right">Custo</th></tr></thead><tbody>${mostra.map(p=>`<tr data-p="${esc(p.id)}"><td>${miniFoto(p)}</td><td><span class="cod">${esc(p.cod_fornecedor||"—")}</span></td><td><b>${esc(p.nome)}</b></td><td>${esc(p.localizacao||"—")}</td><td style="text-align:right">${+p.estoque_minimo>0?esc(fmtQtd(p.estoque_minimo)):"—"}</td><td style="text-align:right;white-space:nowrap">${bd(p)}</td><td style="text-align:right;white-space:nowrap">${esc(brl(p.preco_custo))}</td></tr>`).join("")}</tbody></table></div>`;
     v.querySelector("#lista").innerHTML=mob+desk+(lista.length>mostra.length?`<div style="margin-top:12px"><button class="btn sec block" id="mais">Mostrar mais (faltam ${(lista.length-mostra.length).toLocaleString("pt-BR")})</button></div>`:"");
     v.querySelectorAll("#lista [data-p]").forEach(e=>e.onclick=()=>movimentarProduto(prodPorId(e.dataset.p),()=>telaEstoque(v)));
     const mais=v.querySelector("#mais");mais&&(mais.onclick=()=>{FE.lim+=100;desenha();});

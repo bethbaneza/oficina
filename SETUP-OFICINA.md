@@ -89,6 +89,13 @@ plano gratuito (1 GB). Toque numa foto para ampliar, mudar o momento (entrada, d
 escrever uma legenda ou excluir. Ao excluir a ordem, as fotos dela também são apagadas.
 As fotos **não entram no backup em Excel**; para uma cópia, baixe a pasta `of-fotos` pelo Supabase (Storage).
 
+### 1h. Fotos dos produtos do catálogo
+
+Não precisa fazer nada no Supabase. As fotos dos catálogos da Super Soldas estão na pasta `fotos-produtos/`
+(uma imagem por código do fornecedor) e aparecem sozinhas na lista de produtos, na ficha do produto, no estoque e
+nas telas de busca de peças das ordens de serviço e do balcão, para todo produto cujo fornecedor é "Super Soldas"
+e cujo código tem foto. Produtos sem foto continuam com o ícone padrão.
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:

@@ -17,8 +17,12 @@ Sistema de gestão da **Radiadores Banheza** (linha leve e linha pesada).
   com confirmação. Duas Edge Functions em `supabase/functions/` e `supabase-oficina-fiscal.sql`.
 - Etapa 6: fotos nas ordens de serviço (câmera do celular ou galeria), em espaço privado do Supabase Storage
   (`supabase-oficina-fotos.sql`).
+<<<<<<< HEAD
 - Consulta CNPJ: dados públicos da Receita Federal (API gratuita publica.cnpj.ws, até 3 consultas por minuto),
   com cadastro de cliente ou fornecedor em um toque e botão "Buscar CNPJ na Receita" nos formulários de cliente,
   fornecedor e Minha empresa. As 10 últimas consultas ficam guardadas no aparelho por 7 dias.
+=======
+- Fotos dos produtos: miniaturas extraídas dos catálogos da Super Soldas em `fotos-produtos/<código>.jpg`
+  (lista em `fotos-produtos/indice.json`); aparecem sozinhas nos produtos pelo código do fornecedor.
 
 Instalação: veja [SETUP-OFICINA.md](SETUP-OFICINA.md).
