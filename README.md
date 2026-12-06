@@ -13,6 +13,8 @@ Sistema de gestão da **Radiadores Banheza** (linha leve e linha pesada).
   balcão e baixa automática de peças nas ordens de serviço (`supabase-oficina-estoque.sql`).
 - Etapa 4: financeiro (a receber, a pagar, despesas, caixa do mês) e relatórios por período
   (`supabase-oficina-financeiro.sql`).
-- Próximas etapas: fotos na entrada, NF-e via Bling.
+- Etapa 5: notas fiscais pelo Bling (NFS-e dos serviços e NF-e das peças), criadas como rascunho e emitidas só
+  com confirmação. Duas Edge Functions em `supabase/functions/` e `supabase-oficina-fiscal.sql`.
+- Próxima etapa: fotos na entrada.
 
 Instalação: veja [SETUP-OFICINA.md](SETUP-OFICINA.md).

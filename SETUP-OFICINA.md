@@ -52,6 +52,33 @@ Devem aparecer **4 linhas "ok"**. No app:
   peças mais vendidos, melhores clientes, formas de pagamento e despesas por categoria, por período. Dá para
   baixar em Excel.
 
+### 1f. Notas fiscais pelo Bling (Etapa 5)
+
+O app **prepara** a nota (cliente, itens, valores) e o **Bling emite**. A nota é criada no Bling como
+**rascunho**; só é transmitida quando você toca em **Emitir agora** na tela Notas fiscais (ou emite dentro do Bling).
+Serviços da ordem viram **NFS-e**; peças da ordem e vendas de balcão viram **NF-e**.
+
+Antes, o Bling precisa estar pronto para emitir (certificado digital, dados da empresa e NFS-e configurados no
+próprio Bling). Depois, faça uma vez só:
+
+1. **Banco:** rode `supabase-oficina-fiscal.sql` (SQL Editor → New query → cole → Run). Devem aparecer **4 linhas "ok"**.
+2. **Aplicativo no Bling** (na conta do Bling que emite as notas da oficina): em developer.bling.com.br →
+   *Meus aplicativos* → *Criar aplicativo*. Nome: `Banheza Oficina`. Link de redirecionamento, **exatamente**:
+   `https://cahfugahdvrdpymztyhz.supabase.co/functions/v1/oficina-bling-callback`
+   Escopos (leitura e escrita): **Contatos**, **Naturezas de operações**, **Notas fiscais** e
+   **Notas fiscais de serviço**. Anote o **Client ID** e o **Client Secret**.
+3. **Duas funções no Supabase** (Edge Functions → *Deploy a new function* → *Via Editor*; copie o código dos arquivos):
+   - `oficina-bling-callback` ← `supabase/functions/oficina-bling-callback/index.ts`, com **Verify JWT DESLIGADO**.
+   - `oficina-bling` ← `supabase/functions/oficina-bling/index.ts`, com **Verify JWT LIGADO**.
+   (Se o Bling recusar o link de redirecionamento no passo 2, publique primeiro a função callback e tente de novo.)
+4. **Secrets** (Edge Functions → Secrets): `BLING_OFICINA_CLIENT_ID` e `BLING_OFICINA_CLIENT_SECRET`.
+   Cole o Secret você mesma; ele nunca deve ir para o GitHub nem para o chat.
+5. No app: **Notas fiscais → Conectar ao Bling**. Depois de voltar, confira se o nome e o CNPJ da conta estão certos.
+6. Ainda em Notas fiscais, preencha os **Dados fiscais** com o seu contador: natureza de operação (toque em
+   *Buscar no Bling*), código do serviço da NFS-e e NCM padrão das peças. Cada produto pode ter o seu NCM.
+7. **Primeiro teste:** abra uma ordem entregue → *Criar NFS-e* (ou *Criar NF-e*). Confira o rascunho dentro do Bling
+   antes de emitir. O cliente precisa ter CPF/CNPJ, bairro, cidade e UF (para NF-e, também o endereço).
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:

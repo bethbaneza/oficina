@@ -425,7 +425,7 @@ async function lerArquivo(file){
 
 /* ===================== estado e dados ===================== */
 let supa=null;
-const S={uid:null,email:"",empresa:null,clientes:[],veiculos:[],servicos:[],produtos:[],produtosErro:"",os:[],osErro:"",fornecedores:[],compras:[],vendas:[],estoqueErro:"",lanc:[],finOk:false,finErro:"",carregouErro:""};
+const S={uid:null,email:"",empresa:null,clientes:[],veiculos:[],servicos:[],produtos:[],produtosErro:"",os:[],osErro:"",fornecedores:[],compras:[],vendas:[],estoqueErro:"",lanc:[],finOk:false,finErro:"",notas:[],fiscalErro:"",carregouErro:""};
 function indexaProd(p){p._b=semAcento([p.nome,p.cod_fornecedor,p.codigo_interno,p.fornecedor,p.categoria,p.montadora,p.posicao,p.aplicacao,p.medidas,p.localizacao].join(" "));return p;}
 async function pagina(tabela){
   const out=[];
@@ -443,6 +443,7 @@ async function carregar(){
   await carregarOS();
   await carregarEstoque();
   await carregarFin();
+  await carregarFiscal();
 }
 // produtos ficam à parte: se o arquivo supabase-oficina-produtos.sql ainda não foi rodado, o resto do app continua funcionando
 async function carregarProdutos(){
@@ -455,6 +456,7 @@ function erroBanco(e){
   const m=String((e&&e.message)||e||"");
   if(/of_produtos_forn_uk/i.test(m))return "Já existe um produto com este código deste fornecedor.";
   if(/of_os_cliente_id_fkey/i.test(m))return "Este cliente tem ordens de serviço e não pode ser excluído. O histórico dele fica guardado.";
+  if(/of_notas|of_bling_conexoes|fiscal_|\bncm\b/i.test(m)&&/does not exist|could not find|schema cache/i.test(m))return "As tabelas das notas fiscais ainda não foram criadas no banco. Rode o arquivo supabase-oficina-fiscal.sql no SQL Editor do Supabase.";
   if(/of_lancamentos|pago_em/i.test(m)&&/does not exist|could not find|schema cache/i.test(m))return "As tabelas do financeiro ainda não foram criadas no banco. Rode o arquivo supabase-oficina-financeiro.sql no SQL Editor do Supabase.";
   if(/of_(estoque_mov|compras|vendas|fornecedores)/i.test(m)&&/does not exist|could not find the table|schema cache/i.test(m))return "As tabelas de estoque, compras e vendas ainda não foram criadas no banco. Rode o arquivo supabase-oficina-estoque.sql no SQL Editor do Supabase.";
   if(/of_os/i.test(m)&&/does not exist|could not find the table|schema cache/i.test(m))return "A tabela de ordens de serviço ainda não foi criada no banco. Rode o arquivo supabase-oficina-os.sql no SQL Editor do Supabase.";
@@ -551,7 +553,7 @@ async function esqueci(){
 /* ===================== roteador ===================== */
 const NAV_MOB=[["inicio","house","Início"],["os","clipboard-list","Ordens"],["clientes","users","Clientes"],["servicos","wrench","Serviços"],["mais","ellipsis","Mais"]];
 const NAV_SIDE=[["inicio","house","Início"],["os","clipboard-list","Ordens de serviço"],["-"],["clientes","users","Clientes"],["veiculos","car-front","Veículos e máquinas"],["servicos","wrench","Serviços e preços"],["produtos","package","Produtos e peças"],["-"],
-  ["estoque","boxes","Estoque"],["compras","truck","Compras"],["fornecedores","contact","Fornecedores"],["vendas","shopping-cart","Balcão (vendas)"],["financeiro","wallet","Financeiro"],["relatorios","chart-column","Relatórios"],["-"],
+  ["estoque","boxes","Estoque"],["compras","truck","Compras"],["fornecedores","contact","Fornecedores"],["vendas","shopping-cart","Balcão (vendas)"],["financeiro","wallet","Financeiro"],["relatorios","chart-column","Relatórios"],["fiscal","file-text","Notas fiscais"],["-"],
   ["importar","file-spreadsheet","Importar planilha"],["empresa","building-2","Minha empresa"],["backup","download","Backup"]];
 function desenhaNav(atual){
   const grupoMob={inicio:"inicio",os:"os",clientes:"clientes",servicos:"servicos"}[atual]||"mais";
@@ -564,11 +566,11 @@ function rota(){
   const [r,a]=(location.hash.replace(/^#\/?/,"")||"inicio").split("/");
   const v=$("#view");window.scrollTo(0,0);
   desenhaNav(r);
-  const mapa={inicio:telaInicio,os:()=>a?telaOrdem(v,a):telaOS(v),clientes:()=>a?telaCliente(v,a):telaClientes(v),veiculos:telaVeiculos,servicos:telaServicos,produtos:telaProdutos,estoque:telaEstoque,fornecedores:telaFornecedores,financeiro:telaFinanceiro,relatorios:telaRelatorios,compras:()=>a?telaCompra(v,a):telaCompras(v),vendas:()=>a?telaVenda(v,a):telaVendas(v),importar:telaImportar,empresa:telaEmpresa,backup:telaBackup,mais:telaMais};
+  const mapa={inicio:telaInicio,os:()=>a?telaOrdem(v,a):telaOS(v),clientes:()=>a?telaCliente(v,a):telaClientes(v),veiculos:telaVeiculos,servicos:telaServicos,produtos:telaProdutos,estoque:telaEstoque,fornecedores:telaFornecedores,financeiro:telaFinanceiro,relatorios:telaRelatorios,fiscal:telaFiscal,compras:()=>a?telaCompra(v,a):telaCompras(v),vendas:()=>a?telaVenda(v,a):telaVendas(v),importar:telaImportar,empresa:telaEmpresa,backup:telaBackup,mais:telaMais};
   (mapa[r]||telaInicio)(v);
 }
 window.addEventListener("hashchange",rota);
-async function sair(){await supa.auth.signOut();S.uid=null;S.email="";S.empresa=null;S.clientes=[];S.veiculos=[];S.servicos=[];S.produtos=[];S.produtosErro="";S.os=[];S.osErro="";S.fornecedores=[];S.compras=[];S.vendas=[];S.estoqueErro="";S.lanc=[];S.finOk=false;S.finErro="";IMP=null;telaAuth("entrar");}
+async function sair(){await supa.auth.signOut();S.uid=null;S.email="";S.empresa=null;S.clientes=[];S.veiculos=[];S.servicos=[];S.produtos=[];S.produtosErro="";S.os=[];S.osErro="";S.fornecedores=[];S.compras=[];S.vendas=[];S.estoqueErro="";S.lanc=[];S.finOk=false;S.finErro="";S.notas=[];S.fiscalErro="";IMP=null;telaAuth("entrar");}
 const nomeEmpresa=()=>(S.empresa&&S.empresa.nome)||"Radiadores Banheza";
 
 /* ===================== início ===================== */
@@ -626,7 +628,6 @@ function telaInicio(v){
       <div class="card"><h2>O que vem a seguir</h2>
         <ul class="futuro">
           <li>${IC("camera","sm")}<span><b>Fotos na entrada:</b> registro do estado em que o radiador chegou.</span></li>
-          <li>${IC("file-text","sm")}<span><b>Nota fiscal:</b> emitida pelo Bling, por último.</span></li>
         </ul>
       </div>
     </div>`;
@@ -643,6 +644,7 @@ function telaMais(v){
       <a class="item" href="#/fornecedores"><span class="avatar">${IC("contact")}</span><div class="grow"><div class="t">Fornecedores</div><div class="d">${S.fornecedores.length} cadastrados</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/financeiro"><span class="avatar">${IC("wallet")}</span><div class="grow"><div class="t">Financeiro</div><div class="d">Contas a receber e a pagar, despesas e caixa do mês</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/relatorios"><span class="avatar">${IC("chart-column")}</span><div class="grow"><div class="t">Relatórios</div><div class="d">Faturamento, lucro, serviços e clientes por período</div></div>${IC("chevron-right","sm")}</a>
+      <a class="item" href="#/fiscal"><span class="avatar">${IC("file-text")}</span><div class="grow"><div class="t">Notas fiscais</div><div class="d">${S.notas.length} criadas · NFS-e e NF-e pelo Bling</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/importar"><span class="avatar">${IC("file-spreadsheet")}</span><div class="grow"><div class="t">Importar planilha</div><div class="d">Traga clientes do Bling ou de qualquer sistema</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/empresa"><span class="avatar">${IC("building-2")}</span><div class="grow"><div class="t">Minha empresa</div><div class="d">Dados, garantia e documentos</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/backup"><span class="avatar">${IC("download")}</span><div class="grow"><div class="t">Backup</div><div class="d">Baixe uma cópia dos seus dados</div></div>${IC("chevron-right","sm")}</a>
@@ -994,6 +996,7 @@ function formProduto(p,depois){
     <div class="f"><label for="pn">Nome do produto</label><input id="pn" value="${esc(o.nome)}" placeholder="Ex.: Caixa Palio Fire Inferior (Fiat)"></div>
     <div class="grid2"><div class="f"><label for="pf">Fornecedor</label><input id="pf" list="pflist" value="${esc(o.fornecedor)}" placeholder="Ex.: Super Soldas">${lista("fornecedor","pflist")}</div><div class="f"><label for="pc">Código do fornecedor</label><input id="pc" value="${esc(o.cod_fornecedor||"")}" placeholder="O código que ele usa"></div></div>
     <div class="grid2"><div class="f"><label for="pi">Código interno (opcional)</label><input id="pi" value="${esc(o.codigo_interno)}"></div><div class="f"><label for="pl">Localização no estoque</label><input id="pl" value="${esc(o.localizacao)}" placeholder="Ex.: Prateleira B2"></div></div>
+    ${S.fiscalErro?"":`<div class="f"><label for="pncm">NCM (para a nota fiscal)</label><input id="pncm" inputmode="numeric" value="${esc(o.ncm||"")}" placeholder="8 números; vazio usa o NCM padrão"></div>`}
     <div class="grid2"><div class="f"><label for="pg">Categoria</label><input id="pg" list="pglist" value="${esc(o.categoria)}" placeholder="Ex.: Caixas">${lista("categoria","pglist")}</div><div class="f"><label for="pm">Montadora</label><input id="pm" list="pmlist" value="${esc(o.montadora)}" placeholder="Ex.: Fiat">${lista("montadora","pmlist")}</div></div>
     <div class="grid2"><div class="f"><label for="pt">Linha</label><select id="pt"><option value="">Não se aplica</option><option value="leve" ${o.linha==="leve"?"selected":""}>Linha leve</option><option value="pesada" ${o.linha==="pesada"?"selected":""}>Linha pesada</option></select></div><div class="f"><label for="pp">Posição</label><input id="pp" list="pplist" value="${esc(o.posicao)}" placeholder="Superior, Inferior…"><datalist id="pplist"><option value="Superior"><option value="Inferior"><option value="Reservatório"></datalist></div></div>
     <label class="chk"><input type="checkbox" id="pim" ${o.importado?"checked":""}> Produto importado</label>
@@ -1012,9 +1015,11 @@ function formProduto(p,depois){
       if(!g("#pn"))return msg("Digite o nome do produto.");
       const num=(id,rot)=>{const n=parseMoney(g(id));if(Number.isNaN(n))throw new Error("Confira "+rot+": use apenas números, como 12,50.");return n;};
       let est,min,cu,pv,cm,lg;
-      try{est=num("#pe","o estoque atual");min=num("#pem","o estoque mínimo");cu=num("#pcu","o preço de custo");pv=num("#pv","o preço de venda");cm=num("#pcm","o comprimento");lg=num("#plg","a largura");}catch(e){return msg(e.message);}
+      try{const rawE=g("#pe");   // o estoque pode estar negativo (venda feita sem saldo)
+      if(/^\s*-/.test(rawE)){const t=parseMoney(rawE.replace(/^\s*-/,""));if(t==null||Number.isNaN(t))throw new Error("Confira o estoque atual: use apenas números, como 12,50.");est=-t;}else est=num("#pe","o estoque atual");min=num("#pem","o estoque mínimo");cu=num("#pcu","o preço de custo");pv=num("#pv","o preço de venda");cm=num("#pcm","o comprimento");lg=num("#plg","a largura");}catch(e){return msg(e.message);}
       const medidas=cm!=null&&lg!=null?`${String(cm).replace(".",",")}mm x ${String(lg).replace(".",",")}mm`:(p&&p.comprimento_mm==null&&p.largura_mm==null?o.medidas:"");
       const obj={nome:g("#pn"),fornecedor:g("#pf"),cod_fornecedor:g("#pc")||null,codigo_interno:g("#pi"),localizacao:g("#pl"),categoria:g("#pg"),montadora:g("#pm"),linha:g("#pt"),posicao:g("#pp"),importado:d.querySelector("#pim").checked,aplicacao:g("#pa"),medidas,comprimento_mm:cm,largura_mm:lg,unidade:g("#pu")||"un",estoque:est||0,estoque_minimo:min||0,preco_custo:cu,preco_venda:pv,obs:g("#po"),ativo:d.querySelector("#pat").checked};
+      if(!S.fiscalErro){const nc=dig(g("#pncm"));if(nc&&nc.length!==8)return msg("O NCM tem 8 números. Confira o que foi digitado.");obj.ncm=nc;}
       // com as tabelas de estoque criadas, o saldo só muda por movimento (fica no histórico); sem elas, grava direto como antes
       const viaMov=!S.estoqueErro;const antes=p?(+p.estoque||0):0;
       if(viaMov){if(p)delete obj.estoque;else obj.estoque=0;}
@@ -1475,6 +1480,18 @@ async function telaOrdem(v,arg){
     if(w)w.location.href=url;else sheet(`<h2>Abrir o WhatsApp</h2><p>O navegador bloqueou a nova janela. Toque no botão para abrir a conversa com a mensagem pronta.</p><div class="actbar"><a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Abrir o WhatsApp</a><button class="btn sec" id="x">Fechar</button></div>`,d=>{d.querySelector("#x").onclick=closeSheet;});
   };
   const pergunta=(titulo,corpo,rotulo,fn)=>sheet(`<h2>${esc(titulo)}</h2>${corpo}<div class="actbar"><button class="btn primary" id="pk">${esc(rotulo)}</button><button class="btn sec" id="pc">Cancelar</button></div>`,d=>{d.querySelector("#pc").onclick=closeSheet;d.querySelector("#pk").onclick=()=>{const r=fn(d);if(r===false)return;closeSheet();};});
+  const fiscalHtml=()=>{
+    if(!o.id||!["pronto","entregue"].includes(o.status)||S.fiscalErro)return "";
+    const val=i=>(+i.qtd)*(+i.preco_unit)>0;
+    const linha=(tipo,tem)=>{
+      if(!tem)return "";
+      const n=notaDe(tipo,"os",o.id);
+      return n?`<div class="row between" style="margin-top:6px"><span>${NOME_TIPO_NOTA[tipo]}: <span class="badge ${SIT_NOTA[n.situacao][1]}">${SIT_NOTA[n.situacao][0]}</span>${n.numero?" · nº "+esc(n.numero):""}</span><a class="btn sec sm" href="#/fiscal">Ver</a></div>`
+        :`<div style="margin-top:6px"><button class="btn sec sm" id="n_${tipo}" type="button">${IC("file-text","sm")} Criar ${NOME_TIPO_NOTA[tipo]}</button></div>`;
+    };
+    const h=linha("nfse",itens.some(i=>i.tipo!=="produto"&&val(i)))+linha("nfe",itens.some(i=>i.tipo==="produto"&&val(i)));
+    return h?`<div class="f" style="margin:0 0 14px"><label>Nota fiscal (Bling)</label>${h}</div>`:"";
+  };
   const desenhaAnd=()=>{
     const st=o.status;
     const passos=ST_FLUXO.map(([k,n])=>`<span class="badge ${k===st?(COR_ST[k]||"azul"):""}" style="${k===st?"":"opacity:.55"}">${esc(n)}</span>`).join(" ");
@@ -1491,6 +1508,7 @@ async function telaOrdem(v,arg){
     q("#and").innerHTML=`<div class="badges" style="margin:0 0 12px">${st==="recusado"||st==="cancelado"?`<span class="badge ${COR_ST[st]}">${esc(NOME_ST[st])}</span>`:passos}</div>
       ${info.length?`<p style="margin:0 0 12px">${info.map(esc).join("<br>")}</p>`:""}
       <div class="actbar" style="margin-bottom:14px">${ac}</div>
+      ${fiscalHtml()}
       <div class="f" style="margin:0"><label for="o_st">Mudar a situação manualmente</label><div class="row"><select id="o_st" style="flex:1">${Object.keys(NOME_ST).map(k=>`<option value="${k}" ${k===st?"selected":""}>${esc(NOME_ST[k])}</option>`).join("")}</select><button class="btn sec sm" id="a_set" type="button">Aplicar</button></div></div>`;
     const on=(id,fn)=>{const e=q(id);if(e)e.onclick=fn;};
     on("#a_wpp",()=>abreWpp({status:"orcamento"},()=>msgOrcamento(o,cli(),itens),"Situação: orçamento enviado."));
@@ -1501,6 +1519,7 @@ async function telaOrdem(v,arg){
     on("#a_pro",()=>depoisSalvar({status:"pronto"},"Serviço pronto."));
     on("#a_wpp2",()=>abreWpp(null,()=>msgPronto(o,cli())));
     on("#a_ent",()=>pergunta("Entregar ao cliente",`<div class="f"><label for="pf">Forma de pagamento</label><select id="pf">${FORMAS_PGTO.map(f=>`<option>${esc(f)}</option>`).join("")}</select></div><label class="chk"><input type="checkbox" id="pp" checked> Já foi pago</label><p style="margin:8px 0 0">A garantia de ${+o.garantia_dias||0} dias começa hoje.</p>`,"Confirmar entrega",d=>{{const pg=d.querySelector("#pp").checked;depoisSalvar({status:"entregue",forma_pgto:d.querySelector("#pf").value,pago:pg,pago_em:pg?hojeISO():null},"Entrega registrada.");};}));
+    ["nfse","nfe"].forEach(t=>on("#n_"+t,()=>criarNotaApp(t,"os",o.id,desenhaAnd,async()=>!!(await salvar(null,true)))));
     on("#a_rcb",()=>depoisSalvar({pago:true,pago_em:hojeISO()},"Recebimento registrado."));
     on("#a_ret",()=>{if(!o.id)return;location.hash="#/os/novo?retorno="+o.id;});
     on("#a_reab",()=>depoisSalvar({status:"entrada"},"Ordem reaberta."));
@@ -1912,11 +1931,14 @@ async function telaVenda(v,arg){
   v.innerHTML=`<div class="ph"><div class="row"><a class="iconbtn" href="#/vendas" aria-label="Voltar">${IC("arrow-left")}</a><div><p class="eyebrow" style="margin:0 0 4px">Balcão</p><h1>Venda ${esc(fmtNumOS(x.numero))}</h1></div></div><div class="actbar"><button class="btn sec" id="imp">${IC("printer","sm")} Imprimir recibo</button></div></div>
     ${x.status==="cancelada"?'<div class="msg err">Venda cancelada. As peças voltaram para o estoque.</div>':""}
     <div class="formgrid"><div class="card"><h2>Dados</h2><p style="margin:0 0 6px"><b>Cliente:</b> ${esc(x.cliente_nome||"Cliente do balcão")}</p><p style="margin:0 0 6px"><b>Data:</b> ${esc(dataBR(x.data))}</p><p style="margin:0 0 6px"><b>Pagamento:</b> ${esc(x.forma_pgto||"—")} · ${x.pago?"pago":"a receber"}</p>${x.obs?`<p style="margin:0">${esc(x.obs)}</p>`:""}
-        <div class="actbar" style="margin-top:12px">${x.status==="concluida"&&!x.pago?'<button class="btn primary" id="recebi">Marcar como recebida</button>':""}${x.status==="concluida"?'<button class="btn danger" id="canc">Cancelar venda</button>':""}</div></div>
+        <div class="actbar" style="margin-top:12px">${x.status==="concluida"&&!x.pago?'<button class="btn primary" id="recebi">Marcar como recebida</button>':""}${x.status==="concluida"?'<button class="btn danger" id="canc">Cancelar venda</button>':""}</div>
+        ${x.status==="concluida"&&!S.fiscalErro&&its.some(i=>i.produto_id)?(()=>{const n=notaDe("nfe","venda",x.id);return n?`<p style="margin:12px 0 0">NF-e: <span class="badge ${SIT_NOTA[n.situacao][1]}">${SIT_NOTA[n.situacao][0]}</span>${n.numero?" · nº "+esc(n.numero):""} <a href="#/fiscal">Ver</a></p>`:`<div class="actbar" style="margin-top:12px"><button class="btn sec" id="nfe">${IC("file-text","sm")} Criar NF-e (Bling)</button></div>`;})():""}</div>
       <div class="card span2"><h2>Itens</h2><div class="tblwrap"><table><thead><tr><th>Descrição</th><th style="text-align:right">Qtd</th><th style="text-align:right">Preço un.</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>${its.map(i=>`<tr><td>${esc(i.descricao)}</td><td style="text-align:right">${esc(fmtQtd(i.qtd))}</td><td style="text-align:right">${esc(money(i.preco_unit))}</td><td style="text-align:right">${esc(money(r2(i.qtd*i.preco_unit)))}</td></tr>`).join("")}</tbody><tfoot>${+x.desconto>0?`<tr><td colspan="3" style="text-align:right">Desconto</td><td style="text-align:right">-${esc(money(x.desconto))}</td></tr>`:""}<tr><td colspan="3" style="text-align:right"><b>Total</b></td><td style="text-align:right"><b>${esc(brl(x.total))}</b></td></tr></tfoot></table></div></div></div>`;
   v.querySelector("#imp").onclick=()=>imprimir(docVenda(x,its,x.cliente_id?cliPorId(x.cliente_id):null),"size:A4;margin:12mm");
   const rc=v.querySelector("#recebi");
   rc&&(rc.onclick=async()=>{const{data:d2,error:e2}=await supa.from("of_vendas").update({pago:true,pago_em:hojeISO()}).eq("id",x.id).select().single();if(e2)return toast(erroBanco(e2));Object.assign(x,d2);toast("Venda marcada como recebida.");telaVenda(v,arg);});
+  const nf=v.querySelector("#nfe");
+  nf&&(nf.onclick=()=>criarNotaApp("nfe","venda",x.id,()=>telaVenda(v,arg)));
   const cn=v.querySelector("#canc");
   cn&&(cn.onclick=()=>confirma("Cancelar esta venda?","As peças voltam para o estoque e a venda fica marcada como cancelada.","Cancelar venda",async()=>{
     const err=await movEstoque(its.filter(i=>i.produto_id&&prodPorId(i.produto_id)).map(i=>({produto_id:i.produto_id,qtd:+i.qtd,origem:"venda",ref_id:x.id,obs:"Estorno - venda "+fmtNumOS(x.numero)+" cancelada"})));
@@ -2294,6 +2316,135 @@ async function telaRelatorios(v){
   desenha();
 }
 
+/* ===================== notas fiscais (Bling) ===================== */
+const SIT_NOTA={rascunho:["Rascunho no Bling","warn"],enviando:["Enviando…","warn"],emitida:["Emitida","good"],rejeitada:["Rejeitada","crit"],cancelada:["Cancelada",""],outra:["Ver no Bling",""]};
+const NOME_TIPO_NOTA={nfse:"NFS-e (serviços)",nfe:"NF-e (peças)"};
+async function carregarFiscal(){
+  try{S.notas=await pagina("of_notas");S.fiscalErro="";}
+  catch(e){S.notas=[];S.fiscalErro=erroBanco(e);}
+}
+async function chamaBling(acao,extra){
+  let r;
+  try{r=await supa.functions.invoke("oficina-bling",{body:{acao,...(extra||{})}});}catch(e){r={error:e};}
+  if(r.error)throw new Error("Não foi possível falar com o servidor das notas. Confira a internet e se a função oficina-bling foi publicada no Supabase (veja o passo 1f do SETUP-OFICINA.md).");
+  if(!r.data||r.data.ok===false)throw new Error((r.data&&r.data.erro)||"Não foi possível concluir. Tente de novo.");
+  return r.data;
+}
+const notaDe=(tipo,origem,id)=>S.notas.find(n=>n.tipo===tipo&&n.origem===origem&&n.origem_id===id&&n.situacao!=="cancelada");
+const guardaNota=n=>{if(!n)return;const i=S.notas.findIndex(z=>z.id===n.id);if(i>=0)S.notas[i]=n;else S.notas.push(n);};
+const erroSheet=(msg,titulo)=>sheet(`<h2>${esc(titulo||"Não foi possível")}</h2><p>${esc(msg)}</p><div class="actbar"><button class="btn primary" id="ok">Entendi</button></div>`,d=>{d.querySelector("#ok").onclick=closeSheet;});
+const confirmaP=(titulo,texto,rotulo,fn)=>sheet(`<h2>${esc(titulo)}</h2><p>${esc(texto)}</p><div class="actbar"><button class="btn primary" id="cs">${esc(rotulo)}</button><button class="btn sec" id="cn">Cancelar</button></div>`,d=>{d.querySelector("#cn").onclick=closeSheet;d.querySelector("#cs").onclick=()=>{closeSheet();fn();};});
+const nomeCliSeg=id=>{const c=cliPorId(id);return c?nomeCli(c):"";};
+const rotuloOrigem=n=>{
+  if(n.origem==="os"){const o=S.os.find(z=>z.id===n.origem_id);return{t:"Ordem "+(o?fmtNumOS(o.numero):""),c:o?nomeCliSeg(o.cliente_id):"",h:"#/os/"+n.origem_id};}
+  const x=S.vendas.find(z=>z.id===n.origem_id);return{t:"Venda "+(x?fmtNumOS(x.numero):""),c:x?(x.cliente_nome||""):"",h:"#/vendas/"+n.origem_id};
+};
+let criandoNota=false;
+function criarNotaApp(tipo,origem,id,depois,antes){
+  if(S.fiscalErro)return erroSheet(S.fiscalErro);
+  confirmaP("Criar "+NOME_TIPO_NOTA[tipo]+" no Bling?","O app cria a nota no Bling já preenchida com o cliente e os itens, como rascunho. Nada é enviado para a prefeitura nem para a Sefaz agora: você confere e emite depois, na tela Notas fiscais ou no próprio Bling.","Criar rascunho",async()=>{
+    if(criandoNota)return;criandoNota=true;
+    toast("Criando a nota no Bling… pode levar alguns segundos.");
+    try{
+      if(antes){const ok=await antes();if(!ok)return;}
+      const d=await chamaBling("criar",{tipo,origem,id});
+      guardaNota(d.nota);
+      toast("Rascunho criado no Bling. Confira e emita na tela Notas fiscais.");
+      depois&&depois();
+    }catch(e){erroSheet(e.message,"A nota não foi criada");}
+    finally{criandoNota=false;}
+  });
+}
+
+/* ---------- tela Notas fiscais ---------- */
+let FISC={st:null,nat:null};
+function telaFiscal(v){
+  const qs=new URLSearchParams(location.search);
+  if(qs.get("bling")){
+    const ok=qs.get("bling")==="conectado",msg=qs.get("msg");
+    history.replaceState(null,"",location.pathname+location.hash);
+    if(ok)toast("Bling conectado. Confira abaixo se é a conta certa.");else erroSheet(msg||"Não foi possível conectar o Bling.","Conexão com o Bling");
+  }
+  v.innerHTML=`<div class="ph"><div><p class="eyebrow">Oficina</p><h1>Notas fiscais</h1></div><div class="actbar"><a class="btn sec" href="https://www.bling.com.br/" target="_blank" rel="noopener">${IC("external-link","sm")} Abrir o Bling</a></div></div>
+    ${S.fiscalErro?`<div class="msg err">${esc(S.fiscalErro)}</div>`:`
+    <p class="lead">O app prepara as notas e o Bling as emite. Nada é transmitido sem o seu OK: primeiro vira rascunho no Bling.</p>
+    <div class="dash"><div class="card" id="cx"><h2>Conexão com o Bling</h2><p>Verificando…</p></div>
+      <div class="card" id="cfg"></div></div>
+    <div id="pend"></div><div class="sec-h"><h2>Notas criadas</h2></div><div id="lista"></div>`}`;
+  if(S.fiscalErro)return;
+  const e=S.empresa||{};
+  /* conexão */
+  const cx=v.querySelector("#cx");
+  const pintaCx=()=>{
+    const s=FISC.st;let h="<h2>Conexão com o Bling</h2>";
+    if(!s)h+="<p>Verificando…</p>";
+    else if(s.erro)h+=`<div class="msg err">${esc(s.erro)}</div><div class="actbar"><button class="btn sec" id="rx">Tentar de novo</button></div>`;
+    else if(s.conectado)h+=`<p><span class="badge good">Conectado</span> ${s.conta_nome?"Conta: <b>"+esc(s.conta_nome)+"</b>":"Conta ainda não identificada"}${s.conta_cnpj?" · CNPJ "+esc(fmtDoc(s.conta_cnpj)):""}</p><p style="color:var(--n-600)">Confira se é a conta do Bling que emite as notas da oficina. Se for outra, desconecte e conecte de novo.</p>${s.ultimo_erro?`<div class="msg warn">${esc(s.ultimo_erro)}</div>`:""}<div class="actbar"><button class="btn sec" id="cc">Reconectar</button><button class="btn danger" id="cd">Desconectar</button></div>`;
+    else h+=`<p>O Bling ainda não está conectado.</p>${s.preparado?"":`<div class="msg warn">Antes de conectar, é preciso criar o aplicativo no Bling e os Secrets no Supabase. O passo a passo está no arquivo SETUP-OFICINA.md (passo 1f).</div>`}<div class="actbar"><button class="btn primary" id="cc" ${s.preparado?"":"disabled"}>Conectar ao Bling</button></div>`;
+    cx.innerHTML=h;
+    const rx=cx.querySelector("#rx");rx&&(rx.onclick=carregaSt);
+    const cc=cx.querySelector("#cc");cc&&(cc.onclick=()=>confirmaP("Conectar ao Bling","O Bling vai abrir e pedir para você autorizar o aplicativo \"Banheza Oficina\". Ele usa a conta do Bling que estiver aberta neste navegador. Depois de voltar, confira o nome e o CNPJ da conta mostrados aqui.","Ir para o Bling",async()=>{
+      try{const d=await chamaBling("autorizar");window.location.href=d.url;}catch(er){erroSheet(er.message,"Conexão com o Bling");}
+    }));
+    const cd=cx.querySelector("#cd");cd&&(cd.onclick=()=>confirma("Desconectar o Bling?","O app deixa de falar com o Bling. As notas já criadas continuam no Bling e nesta lista.","Desconectar",async()=>{
+      try{await chamaBling("desconectar");toast("Bling desconectado.");FISC.st=null;pintaCx();carregaSt();}catch(er){erroSheet(er.message);}
+    }));
+  };
+  const carregaSt=()=>{FISC.st=null;pintaCx();chamaBling("status").then(d=>{FISC.st=d;pintaCx();}).catch(er=>{FISC.st={erro:er.message};pintaCx();});};
+  /* dados fiscais */
+  const cfg=v.querySelector("#cfg");
+  const pintaCfg=()=>{
+    const nats=FISC.nat||[];
+    const atual=e.fiscal_natureza_id?[{id:e.fiscal_natureza_id,descricao:e.fiscal_natureza_nome||("Natureza "+e.fiscal_natureza_id)}]:[];
+    const lista=[...atual,...nats.filter(n=>!atual.some(a=>a.id===n.id))];
+    cfg.innerHTML=`<h2>Dados fiscais</h2><p style="color:var(--n-600)">Peça ao seu contador estes dados. Eles valem para todas as notas.</p>
+      <div class="f"><label for="fn">Natureza de operação (NF-e)</label><div class="row"><select id="fn" style="flex:1"><option value="">Escolha…</option>${lista.map(n=>`<option value="${n.id}" ${String(n.id)===String(e.fiscal_natureza_id||"")?"selected":""}>${esc(n.descricao)}</option>`).join("")}</select><button class="btn sec sm" id="fb" type="button">Buscar no Bling</button></div><span class="hint">Lista vinda do cadastro de naturezas do Bling (ex.: Venda de mercadorias).</span></div>
+      <div class="grid2"><div class="f"><label for="fs">Código do serviço (NFS-e)</label><input id="fs" value="${esc(e.fiscal_servico_codigo||"")}" placeholder="Ex.: 14.01"></div><div class="f"><label for="fc">NCM padrão das peças</label><input id="fc" inputmode="numeric" value="${esc(e.fiscal_ncm_padrao||"")}" placeholder="8 números"><span class="hint">Usado quando a peça não tem NCM próprio.</span></div></div>
+      <div class="f"><label for="fd">Texto complementar da NFS-e (opcional)</label><input id="fd" value="${esc(e.fiscal_servico_desc||"")}" placeholder="Ex.: Serviço de manutenção de radiadores"></div>
+      <div id="fm"></div><div class="actbar"><button class="btn primary" id="fx">Salvar dados fiscais</button></div>`;
+    cfg.querySelector("#fb").onclick=async()=>{
+      const b=cfg.querySelector("#fb");b.disabled=true;b.textContent="Buscando…";
+      try{const d=await chamaBling("opcoes");FISC.nat=d.naturezas;pintaCfg();toast(d.naturezas.length+" naturezas encontradas.");}
+      catch(er){b.disabled=false;b.textContent="Buscar no Bling";erroSheet(er.message,"Natureza de operação");}
+    };
+    cfg.querySelector("#fx").onclick=async()=>{
+      const m=t=>{cfg.querySelector("#fm").innerHTML=`<div class="msg err">${esc(t)}</div>`;};
+      const ncm=dig(cfg.querySelector("#fc").value);
+      if(ncm&&ncm.length!==8)return m("O NCM tem 8 números. Confira o que foi digitado.");
+      const sel=cfg.querySelector("#fn"),opt=sel.options[sel.selectedIndex];
+      const obj={fiscal_natureza_id:sel.value?Number(sel.value):null,fiscal_natureza_nome:sel.value?opt.textContent:"",fiscal_servico_codigo:cfg.querySelector("#fs").value.trim(),fiscal_servico_desc:cfg.querySelector("#fd").value.trim(),fiscal_ncm_padrao:ncm};
+      const b=cfg.querySelector("#fx");b.disabled=true;b.textContent="Salvando…";
+      const{data,error}=await supa.from("of_empresas").update(obj).eq("id",S.empresa.id).select().single();
+      b.disabled=false;b.textContent="Salvar dados fiscais";
+      if(error)return m(erroBanco(error));
+      S.empresa=data;Object.assign(e,data);toast("Dados fiscais salvos.");
+    };
+  };
+  /* ordens entregues sem nota */
+  const pend=v.querySelector("#pend");
+  const semNota=S.os.filter(o=>o.status==="entregue"&&+o.total>0&&!S.notas.some(n=>n.origem==="os"&&n.origem_id===o.id&&n.situacao!=="cancelada")&&diasAtras(diaLocal(o.entregue_em)||o.entrada_em)<=90).sort((a,b)=>String(b.entregue_em).localeCompare(String(a.entregue_em)));
+  pend.innerHTML=semNota.length?`<div class="sec-h"><h2>Ordens entregues sem nota (${semNota.length})</h2></div><div class="list">${semNota.slice(0,12).map(o=>`<a class="item" href="#/os/${esc(o.id)}"><span class="avatar">${IC("clipboard-list")}</span><div class="grow"><div class="t">Ordem ${esc(fmtNumOS(o.numero))} · ${esc(nomeCliSeg(o.cliente_id))}</div><div class="d">Entregue em ${esc(dataBR(diaLocal(o.entregue_em)))} · abra a ordem para criar a nota</div></div><b>${esc(brl(o.total))}</b></a>`).join("")}</div>`:"";
+  /* notas */
+  const lista=v.querySelector("#lista");
+  const pintaLista=()=>{
+    const ns=S.notas.slice().sort((a,b)=>String(b.criado_em).localeCompare(String(a.criado_em)));
+    if(!ns.length){lista.innerHTML=`<div class="empty"><p>Nenhuma nota criada ainda. Abra uma ordem de serviço pronta ou entregue e toque em Criar NFS-e ou NF-e.</p></div>`;return;}
+    lista.innerHTML=`<div class="list">${ns.map(n=>{
+      const ro=rotuloOrigem(n),st=SIT_NOTA[n.situacao]||SIT_NOTA.outra;
+      return `<div class="item" style="flex-wrap:wrap;align-items:flex-start" data-n="${esc(n.id)}"><span class="avatar">${IC("file-text")}</span><div class="grow"><div class="t">${esc(NOME_TIPO_NOTA[n.tipo])} · <a href="${esc(ro.h)}">${esc(ro.t)}</a></div><div class="d">${esc([ro.c,n.numero&&"nº "+n.numero,dataBR(diaLocal(n.criado_em))].filter(Boolean).join(" · "))}</div></div><span class="badge ${st[1]}">${esc(st[0])}</span><b style="white-space:nowrap">${esc(brl(n.valor))}</b>
+        <div class="actbar" style="width:100%;margin-top:8px"><button class="btn sec sm" data-a="atu" type="button">${IC("refresh-cw","sm")} Atualizar</button>${["rascunho","rejeitada"].includes(n.situacao)?`<button class="btn primary sm" data-a="emi" type="button">Emitir agora</button>`:""}${n.link?`<a class="btn sec sm" href="${esc(n.link)}" target="_blank" rel="noopener">Abrir nota</a>`:""}${["enviando","emitida"].includes(n.situacao)?"":`<button class="btn sec sm" data-a="des" type="button">Descartar</button>`}</div></div>`;}).join("")}</div>`;
+    lista.querySelectorAll("[data-n]").forEach(el=>{
+      const n=S.notas.find(z=>z.id===el.dataset.n);
+      const on=(a,fn)=>{const b=el.querySelector(`[data-a="${a}"]`);b&&(b.onclick=fn);};
+      const roda=async(btn,fn)=>{btn.disabled=true;try{await fn();}catch(er){erroSheet(er.message);}pintaLista();};
+      on("atu",ev=>roda(ev.currentTarget,async()=>{const d=await chamaBling("atualizar",{nota_id:n.id});guardaNota(d.nota);toast("Situação atualizada.");}));
+      on("emi",ev=>{const b=ev.currentTarget;confirmaP("Emitir esta nota agora?","A nota será transmitida para a prefeitura (NFS-e) ou para a Sefaz (NF-e) e passa a valer como documento fiscal. Confira os dados no Bling antes. Cancelar depois tem prazo e pode ter custo.","Emitir agora",()=>roda(b,async()=>{const d=await chamaBling("emitir",{nota_id:n.id});guardaNota(d.nota);toast(d.nota.situacao==="emitida"?"Nota emitida.":"Nota enviada. Toque em Atualizar para ver a resposta.");}));});
+      on("des",ev=>{const b=ev.currentTarget;confirma("Descartar esta nota do app?","A nota só sai desta lista. Se ela já foi criada no Bling, apague o rascunho lá também.","Descartar",()=>roda(b,async()=>{await chamaBling("descartar",{nota_id:n.id});S.notas=S.notas.filter(z=>z.id!==n.id);toast("Nota descartada.");}));});
+    });
+  };
+  pintaCfg();pintaLista();carregaSt();
+}
+
 /* ===================== backup ===================== */
 function telaBackup(v){
   const ult=lsGet("of_backup");
@@ -2323,7 +2474,7 @@ function telaBackup(v){
       add("Clientes",S.clientes.map(c=>({Tipo:TIPOS_CLI[c.tipo]||c.tipo,"Nome / Razão social":c.razao,Fantasia:c.fantasia,"CPF/CNPJ":c.doc,IE:c.ie,Contato:c.contato,Celular:c.celular,Telefone:c.tel,"E-mail":c.email,CEP:c.cep,Endereço:c.endereco,Número:c.numero,Complemento:c.complemento,Bairro:c.bairro,Cidade:c.cidade,UF:c.uf,Observações:c.obs,Origem:c.origem,Ativo:c.ativo?"sim":"não","Criado em":c.criado_em})));
       add("Veículos",S.veiculos.map(x=>({Cliente:cn(x.cliente_id),Placa:fmtPlaca(x.placa),Tipo:nomeTipoVeic(x.tipo),Linha:x.linha,Marca:x.marca,Modelo:x.modelo,Ano:x.ano,Cor:x.cor,Observações:x.obs,"Criado em":x.criado_em})));
       add("Serviços",S.servicos.map(s=>({Serviço:s.nome,Categoria:s.categoria,"Preço linha leve":s.preco_leve,"Preço linha pesada":s.preco_pesada,"Tempo (min)":s.tempo_min,"Garantia (dias)":s.garantia_dias,Descrição:s.descricao,Ativo:s.ativo?"sim":"não"})));
-      add("Produtos",S.produtos.map(p=>({Produto:p.nome,"Cód. fornecedor":p.cod_fornecedor,Fornecedor:p.fornecedor,"Cód. interno":p.codigo_interno,Categoria:p.categoria,Montadora:p.montadora,Linha:p.linha,Importado:p.importado?"sim":"não",Posição:p.posicao,Aplicação:p.aplicacao,Medidas:p.medidas,Unidade:p.unidade,Estoque:p.estoque,"Estoque mínimo":p.estoque_minimo,"Preço de custo":p.preco_custo,"Preço de venda":p.preco_venda,Localização:p.localizacao,Observações:p.obs,Ativo:p.ativo?"sim":"não"})));
+      add("Produtos",S.produtos.map(p=>({Produto:p.nome,"Cód. fornecedor":p.cod_fornecedor,Fornecedor:p.fornecedor,"Cód. interno":p.codigo_interno,Categoria:p.categoria,Montadora:p.montadora,Linha:p.linha,Importado:p.importado?"sim":"não",Posição:p.posicao,Aplicação:p.aplicacao,Medidas:p.medidas,Unidade:p.unidade,Estoque:p.estoque,NCM:p.ncm,"Estoque mínimo":p.estoque_minimo,"Preço de custo":p.preco_custo,"Preço de venda":p.preco_venda,Localização:p.localizacao,Observações:p.obs,Ativo:p.ativo?"sim":"não"})));
       if(!S.osErro){
         const its=await pagina("of_os_itens");
         const nos=id=>{const x=osPorId(id);return x?x.numero:"";};
@@ -2341,6 +2492,7 @@ function telaBackup(v){
         add("Itens das vendas",vi.map(i=>({"Nº da venda":nv(i.venda_id),Descrição:i.descricao,Qtd:i.qtd,"Preço unitário":i.preco_unit,"Custo unitário":i.custo_unit,Subtotal:r2(i.qtd*i.preco_unit)})).sort((a,b)=>a["Nº da venda"]-b["Nº da venda"]));
         add("Movimentos de estoque",mv.sort((a,b)=>String(a.criado_em).localeCompare(b.criado_em)).map(m=>({Data:m.criado_em,Produto:pn(m.produto_id),Quantidade:m.qtd,"Custo unitário":m.custo_unit,Origem:ORIGEM_MOV[m.origem]||m.origem,Observação:m.obs})));
       }
+      if(!S.fiscalErro)add("Notas fiscais",S.notas.slice().sort((a,b)=>String(a.criado_em).localeCompare(b.criado_em)).map(n=>({Tipo:n.tipo==="nfe"?"NF-e":"NFS-e",Origem:n.origem==="os"?"ordem de serviço":"venda",Número:n.numero,Situação:(SIT_NOTA[n.situacao]||[n.situacao])[0],Valor:n.valor,Link:n.link,"Criada em":n.criado_em})));
       if(!S.finErro)add("Lançamentos",S.lanc.slice().sort((a,b)=>String(a.data).localeCompare(b.data)).map(l=>({Tipo:l.tipo==="receita"?"receita":"despesa",Descrição:l.descricao,Categoria:l.categoria,Valor:l.valor,Vencimento:l.data,Pago:l.pago?"sim":"não","Pago em":l.pago_em,Forma:l.forma_pgto,Observações:l.obs})));
       const e=S.empresa||{};
       add("Empresa",[{Nome:e.nome,"Razão social":e.razao_social,CNPJ:e.cnpj,IE:e.ie,Telefone:e.telefone,WhatsApp:e.whatsapp,"E-mail":e.email,CEP:e.cep,Endereço:e.endereco,Número:e.numero,Complemento:e.complemento,Bairro:e.bairro,Cidade:e.cidade,UF:e.uf,"Garantia padrão (dias)":e.garantia_dias,"Termo de garantia":e.termo_garantia,Rodapé:e.rodape}]);
