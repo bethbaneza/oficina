@@ -217,6 +217,46 @@ td{padding:10px 12px;border-top:1px solid var(--n-100);vertical-align:top}
 .futuro li{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--n-600)}
 .futuro b{color:var(--navy-900)}
 .onlyprint{display:none}
+/* ---------- ordens de serviço ---------- */
+.board{display:grid;grid-template-columns:repeat(5,minmax(220px,1fr));gap:12px;overflow-x:auto;align-items:start;padding-bottom:8px}
+.board.only-desk{display:none}
+@media (min-width:900px){.board.only-desk{display:grid}}
+.col{background:var(--n-100);border-radius:16px;padding:10px;min-height:120px}
+.col h3{font:600 13px var(--font);display:flex;justify-content:space-between;align-items:center;margin:2px 4px 10px;color:var(--navy-900)}
+.col h3 .ic{margin-right:4px}
+.ocard{display:block;background:var(--white);border:1px solid var(--n-200);border-radius:12px;padding:10px 12px;margin-bottom:8px;text-decoration:none;color:inherit}
+.ocard:hover{border-color:var(--blue-500);box-shadow:0 2px 8px rgba(0,16,48,.08)}
+.ocard .n{font:700 12px ui-monospace,Consolas,monospace;color:var(--n-500)}
+.ocard .c{font-weight:600;color:var(--navy-900);line-height:1.3}
+.ocard .v{font-size:12.5px;color:var(--n-500);line-height:1.35}
+.itrow{display:grid;grid-template-columns:minmax(0,1fr) 78px 110px 104px 44px;gap:8px;align-items:center;margin-bottom:8px}
+.itrow input{height:44px;border-radius:12px;border:1px solid var(--n-300);padding:0 10px;font:400 14.5px var(--font);width:100%;min-width:0;background:var(--white);color:var(--n-700)}
+.itrow input:focus{outline:none;border-color:var(--blue-500);box-shadow:0 0 0 3px rgba(0,144,248,.18)}
+.itrow.ithead{font:600 11px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--n-500);margin-bottom:4px}
+@media (max-width:700px){.itrow{grid-template-columns:1fr 1fr 44px}.itrow .d{grid-column:1/-1}.itrow .sbt{grid-column:1/2;text-align:left!important}.itrow.ithead{display:none}}
+.totbox{margin-top:12px;max-width:360px;margin-left:auto;display:flex;flex-direction:column;gap:8px}
+.totbox .tt{border-top:1px solid var(--n-200);padding-top:8px;font:600 18px var(--display);color:var(--navy-900)}
+#print-root{display:none}
+.pdoc{font:13px/1.45 Arial,Helvetica,sans-serif;color:#000}
+.pdoc .ph1{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px}
+.pdoc .emp{font:700 18px Arial,sans-serif}
+.pdoc .num{text-align:right}.pdoc .num .t{font:700 14px Arial,sans-serif}.pdoc .num .n{font:700 26px Arial,sans-serif}
+.pdoc .bx{border:1px solid #999;border-radius:4px;padding:6px 9px;margin-bottom:6px}.pdoc .bx.sm{font-size:11.5px}
+.pdoc table.pt{width:100%;border-collapse:collapse;margin:8px 0}
+.pdoc .pt th{background:#eee;border:1px solid #999;padding:5px 8px;text-align:left;font-size:11px;position:static;color:#000;letter-spacing:0;text-transform:none}
+.pdoc .pt td{border:1px solid #999;padding:5px 8px;font-size:12.5px}
+.pdoc .pt tfoot td{font-weight:700}.pdoc .pt .tt td{font-size:15px;background:#eee}
+.pdoc .ass{display:flex;gap:30px;margin-top:46px}.pdoc .ass div{flex:1;text-align:center;font-size:11.5px}.pdoc .ass span{display:block;border-top:1px solid #000;margin-bottom:3px}
+.pdoc .rod{margin-top:16px;text-align:center;font-size:11px;color:#444}
+.pet{font:12px/1.3 Arial,Helvetica,sans-serif;color:#000;text-align:center;width:94mm}
+.pet .a{font:700 11px Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.pet .b{font:700 38px Arial,sans-serif;line-height:1.1}
+.pet .c{font:700 17px Arial,sans-serif}.pet .d{font-size:13px}.pet .e{margin-top:4px;font-size:11px}
+@media print{
+  body>*:not(#print-root){display:none!important}
+  #print-root{display:block}
+  html,body{background:#fff!important}
+}
 </style>
 </head>
 <body>
@@ -385,7 +425,7 @@ async function lerArquivo(file){
 
 /* ===================== estado e dados ===================== */
 let supa=null;
-const S={uid:null,email:"",empresa:null,clientes:[],veiculos:[],servicos:[],produtos:[],produtosErro:"",carregouErro:""};
+const S={uid:null,email:"",empresa:null,clientes:[],veiculos:[],servicos:[],produtos:[],produtosErro:"",os:[],osErro:"",carregouErro:""};
 function indexaProd(p){p._b=semAcento([p.nome,p.cod_fornecedor,p.codigo_interno,p.fornecedor,p.categoria,p.montadora,p.posicao,p.aplicacao,p.medidas,p.localizacao].join(" "));return p;}
 async function pagina(tabela){
   const out=[];
@@ -400,6 +440,7 @@ async function carregar(){
   if(e.error)throw e.error;
   S.empresa=(e.data&&e.data[0])||{};S.clientes=c;S.veiculos=v;S.servicos=s;S.carregouErro="";
   await carregarProdutos();
+  await carregarOS();
 }
 // produtos ficam à parte: se o arquivo supabase-oficina-produtos.sql ainda não foi rodado, o resto do app continua funcionando
 async function carregarProdutos(){
@@ -411,6 +452,8 @@ const veicDe=id=>S.veiculos.filter(v=>v.cliente_id===id);
 function erroBanco(e){
   const m=String((e&&e.message)||e||"");
   if(/of_produtos_forn_uk/i.test(m))return "Já existe um produto com este código deste fornecedor.";
+  if(/of_os_cliente_id_fkey/i.test(m))return "Este cliente tem ordens de serviço e não pode ser excluído. O histórico dele fica guardado.";
+  if(/of_os/i.test(m)&&/does not exist|could not find the table|schema cache/i.test(m))return "A tabela de ordens de serviço ainda não foi criada no banco. Rode o arquivo supabase-oficina-os.sql no SQL Editor do Supabase.";
   if(/of_clientes_doc_uk|duplicate key/i.test(m))return "Já existe um cliente com este CNPJ/CPF.";
   if(/of_produtos/i.test(m)&&/does not exist|could not find the table|schema cache/i.test(m))return "A tabela de produtos ainda não foi criada no banco. Rode o arquivo supabase-oficina-produtos.sql no SQL Editor do Supabase.";
   if(/relation .* does not exist|could not find the table|schema cache/i.test(m))return "As tabelas da oficina ainda não foram criadas no banco. Rode o arquivo supabase-oficina-base.sql no SQL Editor do Supabase.";
@@ -502,12 +545,12 @@ async function esqueci(){
 }
 
 /* ===================== roteador ===================== */
-const NAV_MOB=[["inicio","house","Início"],["clientes","users","Clientes"],["veiculos","car-front","Veículos"],["servicos","wrench","Serviços"],["mais","ellipsis","Mais"]];
-const NAV_SIDE=[["inicio","house","Início"],["clientes","users","Clientes"],["veiculos","car-front","Veículos e máquinas"],["servicos","wrench","Serviços e preços"],["produtos","package","Produtos e peças"],["-"],
-  ["!os","clipboard-list","Ordens de serviço"],["!estoque","package","Estoque"],["!vendas","shopping-cart","Vendas"],["!financeiro","wallet","Financeiro"],["!relatorios","chart-column","Relatórios"],["-"],
+const NAV_MOB=[["inicio","house","Início"],["os","clipboard-list","Ordens"],["clientes","users","Clientes"],["servicos","wrench","Serviços"],["mais","ellipsis","Mais"]];
+const NAV_SIDE=[["inicio","house","Início"],["os","clipboard-list","Ordens de serviço"],["-"],["clientes","users","Clientes"],["veiculos","car-front","Veículos e máquinas"],["servicos","wrench","Serviços e preços"],["produtos","package","Produtos e peças"],["-"],
+  ["!estoque","package","Estoque"],["!vendas","shopping-cart","Vendas"],["!financeiro","wallet","Financeiro"],["!relatorios","chart-column","Relatórios"],["-"],
   ["importar","file-spreadsheet","Importar planilha"],["empresa","building-2","Minha empresa"],["backup","download","Backup"]];
 function desenhaNav(atual){
-  const grupoMob={inicio:"inicio",clientes:"clientes",veiculos:"veiculos",servicos:"servicos"}[atual]||"mais";
+  const grupoMob={inicio:"inicio",os:"os",clientes:"clientes",servicos:"servicos"}[atual]||"mais";
   $("#nav").innerHTML=NAV_MOB.map(([k,i,t])=>`<a href="#/${k}" class="${k===grupoMob?"on":""}">${IC(i)}<span>${t}</span></a>`).join("");
   $("#sidenav").innerHTML=NAV_SIDE.map(([k,i,t])=>k==="-"?'<div class="sep"></div>':k[0]==="!"?`<a class="soon" aria-disabled="true">${IC(i)}<span>${t}</span><em>Em breve</em></a>`:`<a href="#/${k}" class="${k===atual?"on":""}">${IC(i)}<span>${t}</span></a>`).join("");
   $("#who-nome").textContent=S.email||"";
@@ -517,11 +560,11 @@ function rota(){
   const [r,a]=(location.hash.replace(/^#\/?/,"")||"inicio").split("/");
   const v=$("#view");window.scrollTo(0,0);
   desenhaNav(r);
-  const mapa={inicio:telaInicio,clientes:()=>a?telaCliente(v,a):telaClientes(v),veiculos:telaVeiculos,servicos:telaServicos,produtos:telaProdutos,importar:telaImportar,empresa:telaEmpresa,backup:telaBackup,mais:telaMais};
+  const mapa={inicio:telaInicio,os:()=>a?telaOrdem(v,a):telaOS(v),clientes:()=>a?telaCliente(v,a):telaClientes(v),veiculos:telaVeiculos,servicos:telaServicos,produtos:telaProdutos,importar:telaImportar,empresa:telaEmpresa,backup:telaBackup,mais:telaMais};
   (mapa[r]||telaInicio)(v);
 }
 window.addEventListener("hashchange",rota);
-async function sair(){await supa.auth.signOut();S.uid=null;S.email="";S.empresa=null;S.clientes=[];S.veiculos=[];S.servicos=[];S.produtos=[];S.produtosErro="";IMP=null;telaAuth("entrar");}
+async function sair(){await supa.auth.signOut();S.uid=null;S.email="";S.empresa=null;S.clientes=[];S.veiculos=[];S.servicos=[];S.produtos=[];S.produtosErro="";S.os=[];S.osErro="";IMP=null;telaAuth("entrar");}
 const nomeEmpresa=()=>(S.empresa&&S.empresa.nome)||"Radiadores Banheza";
 
 /* ===================== início ===================== */
@@ -553,19 +596,29 @@ function telaInicio(v){
       <div class="card"><h2>Primeiros passos ${feitos===passos.length?"· tudo pronto":"· "+feitos+" de "+passos.length}</h2>
         <ul class="passos">${passos.map(([h,ok,t,d])=>`<li class="${ok?"feito":""}"><a href="${h}" style="display:contents;color:inherit;text-decoration:none"><span class="ck">${ok?IC("check","sm"):""}</span><div class="grow"><div class="t">${esc(t)}</div><div class="d">${esc(d)}</div></div>${IC("chevron-right","sm")}</a></li>`).join("")}</ul>
       </div>
+      <div class="card"><h2>Oficina agora</h2>
+        ${S.osErro?`<p>${esc(S.osErro)}</p>`:`<div class="list" style="border:0;border-radius:0">
+          ${[["entrada","Entrada (aguardando orçamento)","inbox"],["orcamento","Orçamento enviado (aguardando o cliente)","send"],["aprovado","Aprovadas (prontas para começar)","check"],["servico","Em serviço","wrench"],["pronto","Prontas para retirar","package-check"]].map(([k,n,ic])=>`<a class="item" href="#/os" data-st="${k}" style="min-height:52px">${IC(ic)}<div class="grow"><div class="t">${esc(n)}</div></div><b>${S.os.filter(o=>o.status===k).length}</b></a>`).join("")}
+          ${S.os.filter(atrasada).length?`<a class="item" href="#/os" data-st="abertas" style="min-height:52px">${IC("clock")}<div class="grow"><div class="t" style="color:var(--danger)">Com prazo vencido</div></div><b style="color:var(--danger)">${S.os.filter(atrasada).length}</b></a>`:""}
+          ${S.os.filter(emGarantia).length?`<a class="item" href="#/os" data-st="garantia" style="min-height:52px">${IC("shield-check")}<div class="grow"><div class="t">Entregues em garantia</div></div><b>${S.os.filter(emGarantia).length}</b></a>`:""}
+        </div>
+        <div class="actbar" style="margin-top:14px"><a class="btn primary" href="#/os/novo">${IC("plus","sm")} Nova ordem de serviço</a></div>`}
+      </div>
       <div class="card"><h2>O que vem a seguir</h2>
         <ul class="futuro">
-          <li>${IC("clipboard-list","sm")}<span><b>Ordens de serviço:</b> entrada do radiador com fotos, orçamento aprovado por WhatsApp e andamento até a entrega.</span></li>
+          <li>${IC("camera","sm")}<span><b>Fotos na entrada:</b> registro do estado em que o radiador chegou.</span></li>
           <li>${IC("package","sm")}<span><b>Estoque e balcão:</b> peças, produtos prontos, compras e vendas.</span></li>
           <li>${IC("wallet","sm")}<span><b>Financeiro e relatórios:</b> contas a pagar e receber, caixa do dia e resultado por linha.</span></li>
           <li>${IC("file-text","sm")}<span><b>Nota fiscal:</b> emitida pelo Bling, por último.</span></li>
         </ul>
       </div>
     </div>`;
+  v.querySelectorAll("[data-st]").forEach(a=>a.addEventListener("click",()=>{FO.st=a.dataset.st;}));
 }
 function telaMais(v){
   v.innerHTML=`<p class="eyebrow">Mais</p><h1>Mais opções</h1><p class="lead">${esc(S.email)}</p>
     <div class="list">
+      <a class="item" href="#/veiculos"><span class="avatar">${IC("car-front")}</span><div class="grow"><div class="t">Veículos e máquinas</div><div class="d">${S.veiculos.length} cadastrados · placas, frotas e máquinas dos clientes</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/produtos"><span class="avatar">${IC("package")}</span><div class="grow"><div class="t">Produtos e peças</div><div class="d">${S.produtos.length} cadastrados · caixas, defletores, hélices e mais</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/importar"><span class="avatar">${IC("file-spreadsheet")}</span><div class="grow"><div class="t">Importar planilha</div><div class="d">Traga clientes do Bling ou de qualquer sistema</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/empresa"><span class="avatar">${IC("building-2")}</span><div class="grow"><div class="t">Minha empresa</div><div class="d">Dados, garantia e documentos</div></div>${IC("chevron-right","sm")}</a>
@@ -660,6 +713,8 @@ function telaCliente(v,id){
     <div class="card"><h2>Observações</h2><div class="f" style="margin:0"><textarea id="c_obs" placeholder="Combinados, preferências, cuidados com este cliente…">${esc(c.obs)}</textarea></div></div>
     <div class="card span2"><div class="sec-h" style="margin-top:0"><h2 style="margin:0">Veículos e máquinas</h2>${novo?"":`<button class="btn sec sm" id="addv" type="button">${IC("plus","sm")} Adicionar veículo</button>`}</div>
       ${novo?`<p style="margin:0">Salve o cliente para cadastrar os veículos e máquinas dele.</p>`:`<div id="veics"></div>`}</div>
+    ${novo?"":`<div class="card span2"><div class="sec-h" style="margin-top:0"><h2 style="margin:0">Ordens de serviço</h2><a class="btn sec sm" href="#/os/novo?cliente=${esc(c.id)}">${IC("plus","sm")} Nova ordem de serviço</a></div>
+      ${osDe(c.id).length?`<div class="list" style="border:0;border-radius:0">${osDe(c.id).slice(0,30).map(o=>`<a class="item" href="#/os/${esc(o.id)}"><div class="grow"><div class="t">${esc(fmtNumOS(o.numero))} · ${esc(o.veiculo_desc||"Sem veículo")}</div><div class="d">${esc(dataBR(o.entrada_em))}${o.defeito?" · "+esc(o.defeito.slice(0,70)):""}</div></div><span class="badge ${COR_ST[o.status]}">${esc(NOME_ST[o.status]||o.status)}</span><b style="white-space:nowrap">${o.total>0?esc(brl(o.total)):""}</b></a>`).join("")}</div>`:`<p style="margin:0">${S.osErro?esc(S.osErro):"Este cliente ainda não tem ordens de serviço."}</p>`}</div>`}
     </div>
     <div class="actbar" style="margin-top:16px"><button class="btn primary" id="salvar">Salvar cliente</button>${novo?"":'<button class="btn danger" id="excluir">Excluir</button>'}<a class="btn sec" href="#/clientes">Cancelar</a></div>`;
   if(!novo){desenhaVeics();v.querySelector("#addv").onclick=()=>formVeiculo(null,c.id,desenhaVeics);}
@@ -1036,6 +1091,400 @@ function telaEmpresa(v){
   };
 }
 
+/* ===================== ordens de serviço e orçamentos ===================== */
+const ST_FLUXO=[["entrada","Entrada","inbox"],["orcamento","Orçamento enviado","send"],["aprovado","Aprovado","check"],["servico","Em serviço","wrench"],["pronto","Pronto para retirar","package-check"],["entregue","Entregue","badge-check"]];
+const NOME_ST={entrada:"Entrada",orcamento:"Orçamento enviado",aprovado:"Aprovado",servico:"Em serviço",pronto:"Pronto para retirar",entregue:"Entregue",recusado:"Recusado",cancelado:"Cancelado"};
+const COR_ST={entrada:"",orcamento:"warn",aprovado:"azul",servico:"azul",pronto:"good",entregue:"good",recusado:"crit",cancelado:""};
+const FORMAS_APROV=["WhatsApp","Pessoalmente","Telefone","E-mail","Outro"];
+const FORMAS_PGTO=["Pix","Dinheiro","Cartão de débito","Cartão de crédito","Boleto / a prazo","Combinado (cobrar depois)"];
+const ABERTA=o=>!["entregue","recusado","cancelado"].includes(o.status);
+const atrasada=o=>ABERTA(o)&&o.status!=="pronto"&&!!o.prazo_em&&o.prazo_em<hojeISO();
+const emGarantia=o=>o.status==="entregue"&&!!o.garantia_ate&&o.garantia_ate>=hojeISO();
+const fmtNumOS=n=>n==null?"Nova":"#"+String(n).padStart(4,"0");
+const dataBR=s=>s?String(s).slice(0,10).split("-").reverse().join("/"):"";
+const isoDe=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const addDias=(iso,n)=>{const d=new Date(iso+"T12:00:00");d.setDate(d.getDate()+n);return isoDe(d);};
+const r2=n=>Math.round((+n||0)*100)/100;
+const totalItens=its=>r2(its.reduce((s,i)=>s+(+i.qtd||0)*(+i.preco_unit||0),0));
+const osPorId=id=>S.os.find(o=>o.id===id);
+const osDe=cid=>S.os.filter(o=>o.cliente_id===cid).sort((a,b)=>b.numero-a.numero);
+const uniq=a=>{const s=new Set();return a.filter(x=>{const k=semAcento(x);if(!k||s.has(k))return false;s.add(k);return true;});};
+const descVeic=x=>{if(!x)return "";const f=/^frota/i.test(x.obs||"")?String(x.obs).split(/[;(]/)[0].trim():"";return uniq([[x.marca,x.modelo].filter(Boolean).join(" ")||nomeTipoVeic(x.tipo),fmtPlaca(x.placa),f]).join(" · ");};
+const novoId=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==="x"?r:(r&3|8)).toString(16);});
+const precoServ=(s,linha)=>{const p=linha==="pesada"?s.preco_pesada:s.preco_leve;return p==null?null:+p;};
+async function carregarOS(){
+  try{S.os=await pagina("of_os");S.osErro="";}
+  catch(e){S.os=[];S.osErro=erroBanco(e);}
+}
+
+let FO={q:"",st:"abertas"};
+const FILTROS_OS=[["abertas","Em aberto",ABERTA],["entrada","Entrada",o=>o.status==="entrada"],["orcamento","Orçamento enviado",o=>o.status==="orcamento"],["aprovado","Aprovadas",o=>o.status==="aprovado"],["servico","Em serviço",o=>o.status==="servico"],["pronto","Prontas",o=>o.status==="pronto"],["entregue","Entregues",o=>o.status==="entregue"],["garantia","Em garantia",emGarantia],["fora","Recusadas e canceladas",o=>o.status==="recusado"||o.status==="cancelado"],["todas","Todas",()=>true]];
+function telaOS(v){
+  if(S.osErro){v.innerHTML=`<div class="ph"><div><p class="eyebrow">Oficina</p><h1>Ordens de serviço</h1></div></div><div class="msg err">${esc(S.osErro)}</div>`;return;}
+  v.innerHTML=`<div class="ph"><div><p class="eyebrow">Oficina</p><h1>Ordens de serviço</h1></div><div class="actbar"><a class="btn primary" href="#/os/novo">${IC("plus","sm")} Nova ordem de serviço</a></div></div>
+    <div class="search">${IC("search")}<input id="q" type="search" placeholder="Buscar número, cliente, placa ou defeito" value="${esc(FO.q)}" aria-label="Buscar ordens de serviço"></div>
+    <div class="chips" id="chips">${FILTROS_OS.map(([k,n,f])=>`<button class="chip ${FO.st===k?"on":""}" data-s="${k}">${n} (${S.os.filter(f).length})</button>`).join("")}</div>
+    <p class="lead" id="cont" style="margin-bottom:10px"></p><div id="lista"></div>`;
+  const cliN=o=>{const c=cliPorId(o.cliente_id);return c?nomeCli(c):"Cliente removido";};
+  const sel=()=>{
+    const f=(FILTROS_OS.find(z=>z[0]===FO.st)||FILTROS_OS[0])[2];
+    const q=semAcento(FO.q).trim();
+    return S.os.filter(f).filter(o=>!q||q.split(/\s+/).every(w=>semAcento([fmtNumOS(o.numero),o.numero,cliN(o),o.veiculo_desc,o.defeito,o.status,NOME_ST[o.status]].join(" ")).includes(w)));
+  };
+  const badgeSt=o=>`<span class="badge ${COR_ST[o.status]}">${esc(NOME_ST[o.status]||o.status)}</span>`;
+  const extra=o=>atrasada(o)?'<span class="badge crit">Atrasada</span>':emGarantia(o)?`<span class="badge good">Garantia até ${esc(dataBR(o.garantia_ate))}</span>`:o.tipo==="retorno"?'<span class="badge warn">Retorno</span>':"";
+  const card=o=>`<a class="ocard" href="#/os/${esc(o.id)}"><div class="row between"><span class="n">${esc(fmtNumOS(o.numero))}</span>${extra(o)}</div><div class="c">${esc(cliN(o))}</div>${o.veiculo_desc?`<div class="v">${esc(o.veiculo_desc)}</div>`:""}${o.defeito?`<div class="v">${esc(o.defeito.length>80?o.defeito.slice(0,80)+"…":o.defeito)}</div>`:""}<div class="row between" style="margin-top:6px"><span class="sub">${o.prazo_em?"Prazo "+esc(dataBR(o.prazo_em)):"Entrada "+esc(dataBR(o.entrada_em))}</span><b>${o.total>0?esc(brl(o.total)):""}</b></div></a>`;
+  const desenha=()=>{
+    const lista=sel().sort((a,b)=>b.numero-a.numero);
+    v.querySelector("#cont").textContent=lista.length+(lista.length===1?" ordem de serviço":" ordens de serviço");
+    if(!S.os.length){v.querySelector("#lista").innerHTML=`<div class="empty"><p>Nenhuma ordem de serviço ainda. Quando um radiador ou equipamento chegar na oficina, comece por aqui.</p><a class="btn primary" href="#/os/novo">Nova ordem de serviço</a></div>`;return;}
+    if(!lista.length){v.querySelector("#lista").innerHTML=`<div class="empty"><p>Nenhuma ordem de serviço encontrada.</p></div>`;return;}
+    const quadro=FO.st==="abertas";
+    const mostra=lista.slice(0,300);
+    const mob=`<div class="list only-mob">${mostra.map(o=>`<a class="item" href="#/os/${esc(o.id)}"><span class="avatar">${IC((ST_FLUXO.find(z=>z[0]===o.status)||["","","clipboard-list"])[2])}</span><div class="grow"><div class="t">${esc(fmtNumOS(o.numero))} · ${esc(cliN(o))}</div><div class="d">${esc([o.veiculo_desc,o.defeito].filter(Boolean).join(" · ")||"Sem detalhes")}</div><div class="badges">${badgeSt(o)}${extra(o)}</div></div><b style="white-space:nowrap">${o.total>0?esc(brl(o.total)):""}</b></a>`).join("")}</div>`;
+    let desk;
+    if(quadro){
+      desk=`<div class="board only-desk">${ST_FLUXO.slice(0,5).map(([k,n,ic])=>{const ds=lista.filter(o=>o.status===k).sort((a,b)=>(a.prazo_em||"9999").localeCompare(b.prazo_em||"9999")||a.numero-b.numero);return `<div class="col"><h3><span>${IC(ic,"sm")} ${esc(n)}</span><span class="badge">${ds.length}</span></h3>${ds.map(card).join("")||'<p class="sub" style="margin:4px">Nenhuma</p>'}</div>`;}).join("")}</div>`;
+    }else{
+      desk=`<div class="tblwrap only-desk"><table class="tbl-click"><thead><tr><th>Nº</th><th>Cliente</th><th>Veículo ou máquina</th><th>Entrada</th><th>Prazo</th><th>Situação</th><th style="text-align:right">Total</th></tr></thead><tbody>${mostra.map(o=>`<tr data-os="${esc(o.id)}"><td><b>${esc(fmtNumOS(o.numero))}</b></td><td>${esc(cliN(o))}</td><td>${esc(o.veiculo_desc)}</td><td style="white-space:nowrap">${esc(dataBR(o.entrada_em))}</td><td style="white-space:nowrap">${esc(dataBR(o.prazo_em))}</td><td>${badgeSt(o)} ${extra(o)}</td><td style="text-align:right;white-space:nowrap">${o.total>0?esc(brl(o.total)):"—"}</td></tr>`).join("")}</tbody></table></div>`;
+    }
+    v.querySelector("#lista").innerHTML=mob+desk+(lista.length>300&&!quadro?`<p class="lead" style="margin-top:10px">Mostrando 300 de ${lista.length}. Use a busca para achar as demais.</p>`:"");
+    v.querySelectorAll("#lista tr[data-os]").forEach(tr=>tr.onclick=()=>{location.hash="#/os/"+tr.dataset.os;});
+  };
+  v.querySelector("#q").oninput=e=>{FO.q=e.target.value;desenha();};
+  v.querySelectorAll("#chips .chip").forEach(b=>b.onclick=()=>{FO.st=b.dataset.s;v.querySelectorAll("#chips .chip").forEach(x=>x.classList.toggle("on",x===b));desenha();});
+  desenha();
+}
+
+/* ---------- mensagens de WhatsApp ---------- */
+function linhasItens(itens){return itens.filter(i=>String(i.descricao).trim()).map(i=>`• ${+i.qtd!==1?fmtQtd(i.qtd)+"x ":""}${String(i.descricao).trim()} — ${brl(r2(i.qtd*i.preco_unit))}`);}
+function msgOrcamento(o,c,itens){
+  const nome=c&&(c.contato||nomeCli(c));
+  const L=[`Olá${nome?", "+nome:""}! Aqui é da ${nomeEmpresa()}.`,"",`Segue o orçamento ${fmtNumOS(o.numero)}${o.veiculo_desc?" para "+o.veiculo_desc:""}:`,""];
+  const li=linhasItens(itens);
+  if(li.length)L.push(...li);else L.push("(itens a combinar)");
+  if(+o.desconto>0)L.push("","Desconto: -"+brl(o.desconto));
+  L.push("",`*Total: ${brl(o.total)}*`);
+  if(o.prazo_em)L.push(`Prazo previsto: ${dataBR(o.prazo_em)}`);
+  if(+o.garantia_dias>0)L.push(`Garantia de ${o.garantia_dias} dias após a entrega.`);
+  L.push("","Para aprovar, é só responder esta mensagem com *APROVADO*. Qualquer dúvida, estamos à disposição!");
+  return L.join("\n");
+}
+function msgPronto(o,c){
+  const nome=c&&(c.contato||nomeCli(c));
+  const L=[`Olá${nome?", "+nome:""}! Aqui é da ${nomeEmpresa()}.`,"",`Seu serviço ${fmtNumOS(o.numero)}${o.veiculo_desc?" ("+o.veiculo_desc+")":""} está *pronto para retirada*.`];
+  if(+o.total>0)L.push(`Total: ${brl(o.total)}`);
+  if(+o.garantia_dias>0)L.push(`Garantia: ${o.garantia_dias} dias a partir da entrega.`);
+  L.push("","Aguardamos você!");
+  return L.join("\n");
+}
+const urlWpp=(c,texto)=>{const base=c&&hrefWpp(c.celular||c.tel);return (base||"https://wa.me/")+"?text="+encodeURIComponent(texto);};
+
+/* ---------- impressão (ordem de serviço, orçamento e etiqueta) ---------- */
+function imprimir(html,paginaCss){
+  let r=$("#print-root");if(!r){r=document.createElement("div");r.id="print-root";document.body.appendChild(r);}
+  let s=$("#pgstyle");if(!s){s=document.createElement("style");s.id="pgstyle";document.head.appendChild(s);}
+  s.textContent="@page{"+paginaCss+"}";r.innerHTML=html;
+  const fim=()=>{r.innerHTML="";window.removeEventListener("afterprint",fim);};
+  window.addEventListener("afterprint",fim);
+  setTimeout(()=>window.print(),60);
+}
+function docOS(o,c,itens){
+  const e=S.empresa||{};
+  const sub=totalItens(itens),desc=r2(+o.desconto||0),total=r2(Math.max(0,sub-desc));
+  const orc=["entrada","orcamento","recusado"].includes(o.status);
+  const end=[[e.endereco,e.numero].filter(Boolean).join(", "),e.bairro,[e.cidade,e.uf].filter(Boolean).join("/")].filter(Boolean).join(" - ");
+  const cEnd=c?[[c.endereco,c.numero].filter(Boolean).join(", "),c.bairro,[c.cidade,c.uf].filter(Boolean).join("/")].filter(Boolean).join(" - "):"";
+  const lin=itens.filter(i=>String(i.descricao).trim());
+  return `<div class="pdoc">
+    <div class="ph1"><div><div class="emp">${esc(e.nome||nomeEmpresa())}</div>${e.razao_social?`<div>${esc(e.razao_social)}</div>`:""}<div>${esc([e.cnpj&&"CNPJ "+fmtDoc(e.cnpj),e.telefone||e.whatsapp].filter(Boolean).join(" · "))}</div><div>${esc(end)}</div></div>
+      <div class="num"><div class="t">${orc?"ORÇAMENTO":"ORDEM DE SERVIÇO"}</div><div class="n">${esc(fmtNumOS(o.numero))}</div><div>Entrada: ${esc(dataBR(o.entrada_em))}</div>${o.prazo_em?`<div>Prazo: ${esc(dataBR(o.prazo_em))}</div>`:""}</div></div>
+    <div class="bx"><b>Cliente:</b> ${esc(c?c.razao:"")}${c&&c.doc?` · ${esc(fmtDoc(c.doc))}`:""}<br>${esc([c&&fmtTel(c.celular||c.tel),cEnd].filter(Boolean).join(" · "))}</div>
+    <div class="bx"><b>Veículo / equipamento:</b> ${esc(o.veiculo_desc||"—")} · Linha ${esc(nomeLinha(o.linha).toLowerCase())}${o.tipo==="retorno"?" · <b>RETORNO EM GARANTIA</b>":""}</div>
+    ${o.defeito?`<div class="bx"><b>Defeito relatado:</b> ${esc(o.defeito)}</div>`:""}
+    ${o.condicao?`<div class="bx"><b>Condição na entrada:</b> ${esc(o.condicao)}</div>`:""}
+    ${o.diagnostico?`<div class="bx"><b>Diagnóstico:</b> ${esc(o.diagnostico)}</div>`:""}
+    <table class="pt"><thead><tr><th>Descrição</th><th style="width:60px;text-align:right">Qtd</th><th style="width:90px;text-align:right">Unitário</th><th style="width:100px;text-align:right">Total</th></tr></thead><tbody>${lin.map(i=>`<tr><td>${esc(i.descricao)}</td><td style="text-align:right">${esc(fmtQtd(i.qtd))}</td><td style="text-align:right">${esc(money(i.preco_unit))}</td><td style="text-align:right">${esc(money(r2(i.qtd*i.preco_unit)))}</td></tr>`).join("")||'<tr><td colspan="4" style="text-align:center;color:#666">Itens a combinar após análise.</td></tr>'}</tbody>
+      <tfoot>${desc>0?`<tr><td colspan="3" style="text-align:right">Subtotal</td><td style="text-align:right">${esc(money(sub))}</td></tr><tr><td colspan="3" style="text-align:right">Desconto</td><td style="text-align:right">-${esc(money(desc))}</td></tr>`:""}<tr class="tt"><td colspan="3" style="text-align:right">TOTAL</td><td style="text-align:right">R$ ${esc(money(total))}</td></tr></tfoot></table>
+    ${+o.garantia_dias>0||e.termo_garantia?`<div class="bx sm"><b>Garantia:</b> ${+o.garantia_dias>0?esc(o.garantia_dias)+" dias a partir da entrega. ":""}${esc(e.termo_garantia||"")}</div>`:""}
+    ${orc?`<div class="bx sm">Orçamento válido por 7 dias. O serviço só começa após a aprovação do cliente.</div>`:""}
+    <div class="ass"><div><span></span>${orc?"De acordo / aprovo o orçamento":"Autorizo o serviço"}</div><div><span></span>Recebi o equipamento ${o.status==="entregue"?"(retirada)":"(entrega)"}</div></div>
+    ${e.rodape?`<div class="rod">${esc(e.rodape)}</div>`:""}</div>`;
+}
+function docEtiqueta(o,c){
+  return `<div class="pet"><div class="a">${esc(nomeEmpresa())}</div><div class="b">${esc(fmtNumOS(o.numero))}</div><div class="c">${esc(c?nomeCli(c):"")}</div><div class="d">${esc(o.veiculo_desc||"")}</div>${o.defeito?`<div class="d">${esc(o.defeito.length>70?o.defeito.slice(0,70)+"…":o.defeito)}</div>`:""}<div class="e">Entrada ${esc(dataBR(o.entrada_em))}${o.prazo_em?" · Prazo "+esc(dataBR(o.prazo_em)):""}</div></div>`;
+}
+
+/* ---------- tela da ordem de serviço ---------- */
+async function telaOrdem(v,arg){
+  const[idRaw,qs]=String(arg).split("?");
+  const par=new URLSearchParams(qs||"");
+  const novo=idRaw==="novo";
+  if(S.osErro){v.innerHTML=`<div class="msg err">${esc(S.osErro)}</div><a class="btn sec" href="#/os">Voltar</a>`;return;}
+  let o,itens=[],itensOrig=[],semCobr=false,salvando=false;
+  const hojeOk=hojeISO();
+  if(novo){
+    const orig=par.get("retorno")?osPorId(par.get("retorno")):null;
+    const vei=orig?S.veiculos.find(x=>x.id===orig.veiculo_id):S.veiculos.find(x=>x.id===par.get("veiculo"));
+    const cid=orig?orig.cliente_id:(vei?vei.cliente_id:(par.get("cliente")||null));
+    o={id:null,numero:null,cliente_id:cid,veiculo_id:vei?vei.id:null,veiculo_desc:orig?orig.veiculo_desc:descVeic(vei),linha:orig?orig.linha:(vei?vei.linha:"leve"),tipo:orig?"retorno":"normal",os_origem_id:orig?orig.id:null,status:"entrada",entrada_em:hojeOk,prazo_em:null,defeito:"",condicao:"",diagnostico:"",obs_internas:"",desconto:0,total:0,garantia_dias:+(S.empresa&&S.empresa.garantia_dias)||0,garantia_ate:null,aprovado_em:null,aprovado_por:"",pronto_em:null,entregue_em:null,forma_pgto:"",pago:false};
+  }else{
+    const x=osPorId(idRaw);
+    if(!x){v.innerHTML=`<div class="empty"><p>Ordem de serviço não encontrada.</p><a class="btn sec" href="#/os">Voltar</a></div>`;return;}
+    o={...x};
+    v.innerHTML=`<p class="lead">Carregando…</p>`;
+    const{data,error}=await supa.from("of_os_itens").select("*").eq("os_id",o.id).order("ordem");
+    if(location.hash.indexOf(idRaw)<0)return;
+    if(error){v.innerHTML=`<div class="msg err">${esc(erroBanco(error))}</div><a class="btn sec" href="#/os">Voltar</a>`;return;}
+    itens=(data||[]).map(i=>({...i,qtd:+i.qtd,preco_unit:+i.preco_unit}));
+    itensOrig=itens.map(i=>i.id);
+    semCobr=o.tipo==="retorno"&&+o.desconto>0&&+o.desconto>=totalItens(itens);
+  }
+  const orig=o.os_origem_id?osPorId(o.os_origem_id):null;
+  let cliId=o.cliente_id;
+  const cli=()=>cliPorId(cliId);
+  v.innerHTML=`<div class="ph"><div class="row"><a class="iconbtn" href="#/os" aria-label="Voltar">${IC("arrow-left")}</a><div><p class="eyebrow" style="margin:0 0 4px" id="eyb"></p><h1 id="h1"></h1></div></div>
+      <div class="actbar"><button class="btn primary" id="salvar2" type="button">Salvar</button><button class="btn sec" id="imp" type="button">${IC("printer","sm")} Imprimir</button><button class="btn sec" id="etq" type="button">${IC("tag","sm")} Etiqueta</button></div></div>
+    <div id="msg"></div><div id="banner"></div>
+    <div class="formgrid">
+      <div class="card"><h2>Cliente e equipamento</h2>
+        <div class="f"><label for="o_cli">Cliente</label><input id="o_cli" placeholder="Digite o nome para buscar" autocomplete="off" value="${esc(cli()?nomeCli(cli()):"")}"><div class="pickbox" id="o_cll" hidden></div></div>
+        <div class="f"><label for="o_vei">Veículo ou máquina</label><select id="o_vei"></select></div>
+        <div class="grid2"><div class="f"><label for="o_linha">Linha</label><select id="o_linha"><option value="leve">Linha leve</option><option value="pesada">Linha pesada</option></select><span class="hint">Define o preço dos serviços.</span></div>
+          <div class="f"><label for="o_tipo">Tipo</label><select id="o_tipo"><option value="normal">Serviço normal</option><option value="retorno">Retorno em garantia</option></select></div></div>
+      </div>
+      <div class="card"><h2>Entrada</h2>
+        <div class="grid2"><div class="f"><label for="o_ent">Data de entrada</label><input id="o_ent" type="date"></div><div class="f"><label for="o_prazo">Prazo prometido</label><input id="o_prazo" type="date"></div></div>
+        <div class="f"><label for="o_def">Defeito relatado pelo cliente</label><textarea id="o_def" placeholder="Ex.: esquentando, vazando água pela colmeia…"></textarea></div>
+        <div class="f"><label for="o_cond">Condição e acessórios na chegada</label><textarea id="o_cond" placeholder="Ex.: veio com tampa, sem hélice, amassado do lado esquerdo…"></textarea></div>
+      </div>
+      <div class="card span2"><div class="sec-h" style="margin-top:0"><h2 style="margin:0">Serviços e peças</h2><div class="actbar"><button class="btn sec sm" id="addS" type="button">${IC("plus","sm")} Serviço</button><button class="btn sec sm" id="addP" type="button">${IC("plus","sm")} Peça ou produto</button><button class="btn sec sm" id="addA" type="button">${IC("plus","sm")} Item avulso</button></div></div>
+        <div id="itens"></div><div id="tot"></div></div>
+      <div class="card"><h2>Andamento</h2><div id="and"></div></div>
+      <div class="card"><h2>Diagnóstico e observações</h2>
+        <div class="f"><label for="o_diag">Diagnóstico (aparece no documento)</label><textarea id="o_diag" placeholder="O que foi encontrado e o que será feito"></textarea></div>
+        <div class="f"><label for="o_int">Anotações internas (não saem no documento)</label><textarea id="o_int"></textarea></div>
+        <div class="f" style="max-width:220px"><label for="o_gar">Garantia (dias após a entrega)</label><input id="o_gar" inputmode="numeric"></div>
+      </div>
+    </div>
+    <div class="actbar" style="margin-top:16px"><button class="btn primary" id="salvar" type="button">Salvar</button>${novo?"":'<button class="btn danger" id="excluir" type="button">Excluir</button>'}<a class="btn sec" href="#/os">Fechar</a></div>`;
+  const q=s=>v.querySelector(s);
+  const msg=(t,tipo)=>{q("#msg").innerHTML=t?`<div class="msg ${tipo||"err"}">${esc(t)}</div>`:"";if(t)window.scrollTo(0,0);};
+  /* campos */
+  q("#o_linha").value=o.linha;q("#o_tipo").value=o.tipo;q("#o_ent").value=o.entrada_em||"";q("#o_prazo").value=o.prazo_em||"";
+  q("#o_def").value=o.defeito;q("#o_cond").value=o.condicao;q("#o_diag").value=o.diagnostico;q("#o_int").value=o.obs_internas;q("#o_gar").value=o.garantia_dias;
+  const titulo=()=>{q("#h1").textContent=novo&&!o.id?"Nova ordem de serviço":"Ordem de serviço "+fmtNumOS(o.numero);q("#eyb").textContent=o.tipo==="retorno"?"Retorno em garantia":"Oficina";};
+  titulo();
+  const desenhaBanner=()=>{
+    let h="";
+    if(o.tipo==="retorno"){
+      const dentro=orig&&orig.garantia_ate&&orig.garantia_ate>=hojeISO();
+      h=`<div class="msg ${dentro?"ok":"warn"}">${orig?`Retorno da ordem ${esc(fmtNumOS(orig.numero))}. ${orig.garantia_ate?(dentro?"Dentro da garantia (até "+esc(dataBR(orig.garantia_ate))+").":"Garantia vencida em "+esc(dataBR(orig.garantia_ate))+"."):"A ordem original ainda não foi entregue."}`:"Retorno em garantia."} <a href="#/os/${orig?esc(orig.id):""}" ${orig?"":"hidden"}>Ver ordem original</a></div>`;
+    }else if(o.status==="entregue"&&o.garantia_ate){
+      h=`<div class="msg ${emGarantia(o)?"ok":"warn"}">${emGarantia(o)?"Em garantia até "+esc(dataBR(o.garantia_ate))+".":"Garantia vencida em "+esc(dataBR(o.garantia_ate))+"."}</div>`;
+    }
+    q("#banner").innerHTML=h;
+  };
+  /* cliente / veículo */
+  const opVeic=sel=>{
+    const vs=cliId?veicDe(cliId).filter(x=>x.ativo!==false).sort((a,b)=>descVeic(a).localeCompare(descVeic(b),"pt-BR")):[];
+    q("#o_vei").innerHTML=`<option value="">${cliId?(vs.length?"— Escolha o veículo —":"Nenhum veículo cadastrado"):"Escolha primeiro o cliente"}</option>`+vs.map(x=>`<option value="${esc(x.id)}">${esc(descVeic(x))}</option>`).join("")+(cliId?'<option value="__novo">+ Cadastrar novo veículo…</option>':"")
+      +(o.veiculo_id&&!vs.some(x=>x.id===o.veiculo_id)&&o.veiculo_desc?`<option value="${esc(o.veiculo_id)}">${esc(o.veiculo_desc)}</option>`:"");
+    q("#o_vei").value=sel||"";
+  };
+  opVeic(o.veiculo_id);
+  const inpC=q("#o_cli"),boxC=q("#o_cll");
+  const listaC=()=>{
+    const t=semAcento(inpC.value).trim();
+    const l=S.clientes.filter(c=>c.ativo&&(!t||t.split(/\s+/).every(w=>semAcento(nomeCli(c)+" "+c.razao+" "+c.cidade).includes(w)))).sort((a,b)=>nomeCli(a).localeCompare(nomeCli(b),"pt-BR")).slice(0,40);
+    boxC.hidden=!l.length;boxC.innerHTML=l.map(c=>`<button type="button" data-c="${esc(c.id)}">${esc(nomeCli(c))}<small>${esc([c.cidade,fmtDoc(c.doc)].filter(Boolean).join(" · "))}</small></button>`).join("");
+    boxC.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{cliId=b.dataset.c;inpC.value=nomeCli(cliPorId(cliId));boxC.hidden=true;o.veiculo_id=null;o.veiculo_desc="";opVeic("");desenhaAnd();});
+  };
+  inpC.oninput=()=>{cliId=null;o.veiculo_id=null;o.veiculo_desc="";opVeic("");listaC();};inpC.onfocus=listaC;
+  const reprecifica=(velha,nova)=>{
+    itens.forEach(i=>{const s=i.servico_id&&S.servicos.find(z=>z.id===i.servico_id);if(!s)return;const a=precoServ(s,velha),b=precoServ(s,nova);if(b!=null&&+i.preco_unit===(a==null?0:a))i.preco_unit=b;});
+    desenhaItens();
+  };
+  q("#o_linha").onchange=e=>{const velha=o.linha;o.linha=e.target.value;if(velha!==o.linha)reprecifica(velha,o.linha);};
+  q("#o_vei").onchange=e=>{
+    const val=e.target.value;
+    if(val==="__novo"){opVeic(o.veiculo_id);formVeiculo(null,cliId,()=>{const nv=veicDe(cliId).slice(-1)[0];if(nv){o.veiculo_id=nv.id;o.veiculo_desc=descVeic(nv);opVeic(nv.id);const velha=o.linha;o.linha=nv.linha;q("#o_linha").value=nv.linha;if(velha!==nv.linha)reprecifica(velha,nv.linha);}});return;}
+    const x=S.veiculos.find(z=>z.id===val);
+    o.veiculo_id=x?x.id:null;o.veiculo_desc=x?descVeic(x):"";
+    if(x&&x.linha!==o.linha){const velha=o.linha;o.linha=x.linha;q("#o_linha").value=x.linha;reprecifica(velha,x.linha);}
+  };
+  q("#o_tipo").onchange=e=>{o.tipo=e.target.value;if(o.tipo!=="retorno")semCobr=false;titulo();desenhaBanner();desenhaTot();};
+  /* itens */
+  const desenhaTot=()=>{
+    const sub=totalItens(itens);
+    const desc=semCobr?sub:r2(+o.desconto||0);
+    const total=r2(Math.max(0,sub-desc));
+    q("#tot").innerHTML=`<div class="totbox"><div class="row between"><span>Subtotal</span><b>${esc(brl(sub))}</b></div>
+      ${o.tipo==="retorno"?`<label class="chk"><input type="checkbox" id="o_sc" ${semCobr?"checked":""}> Sem cobrança (retorno dentro da garantia)</label>`:""}
+      <div class="row between"><span>Desconto (R$)</span><input id="o_desc" inputmode="decimal" value="${semCobr?esc(money(sub)):(+o.desconto?esc(money(o.desconto)):"")}" placeholder="0,00" ${semCobr?"disabled":""} style="width:120px;height:40px;border-radius:12px;border:1px solid var(--n-300);padding:0 10px;text-align:right;font:400 14.5px var(--font)"></div>
+      <div class="row between tt"><span>Total</span><b id="vtotal">${esc(brl(total))}</b></div></div>`;
+    const d=q("#o_desc");if(d)d.oninput=()=>{const n=parseMoney(d.value);o.desconto=Number.isNaN(n)||n==null?0:n;const t=r2(Math.max(0,totalItens(itens)-r2(+o.desconto||0)));q("#vtotal").textContent=brl(t);};
+    const sc=q("#o_sc");if(sc)sc.onchange=()=>{semCobr=sc.checked;desenhaTot();};
+  };
+  const desenhaItens=()=>{
+    const el=q("#itens");
+    if(!itens.length){el.innerHTML=`<p style="margin:0 0 10px;color:var(--n-500)">Nenhum item ainda. Você pode salvar a entrada agora e montar o orçamento depois do diagnóstico.</p>`;desenhaTot();return;}
+    el.innerHTML=`<div class="itrow ithead only-desk-grid"><span>Descrição</span><span>Qtd</span><span>Preço un. (R$)</span><span style="text-align:right">Subtotal</span><span></span></div>`+itens.map((i,n)=>`<div class="itrow" data-n="${n}"><input class="d" data-k="descricao" value="${esc(i.descricao)}" placeholder="Descrição do item" aria-label="Descrição"><input data-k="qtd" inputmode="decimal" value="${esc(fmtQtd(i.qtd))}" aria-label="Quantidade"><input data-k="preco_unit" inputmode="decimal" value="${esc(money(i.preco_unit))}" aria-label="Preço unitário"><span class="sub sbt" style="text-align:right">${esc(brl(r2(i.qtd*i.preco_unit)))}</span><button class="iconbtn" data-del="${n}" type="button" aria-label="Remover item">${IC("x","sm")}</button></div>`).join("");
+    el.querySelectorAll(".itrow[data-n]").forEach(r=>{
+      const i=itens[+r.dataset.n];
+      r.querySelectorAll("input[data-k]").forEach(inp=>{
+        inp.oninput=()=>{
+          const k=inp.dataset.k;
+          if(k==="descricao")i.descricao=inp.value;
+          else{const n=parseMoney(inp.value);i[k]=(n==null||Number.isNaN(n))?NaN:n;}
+          r.querySelector(".sbt").textContent=brl(r2((+i.qtd||0)*(+i.preco_unit||0)));
+          desenhaTotSoft();
+        };
+        inp.onblur=()=>{if(inp.dataset.k==="qtd"&&i.qtd>0)inp.value=fmtQtd(i.qtd);if(inp.dataset.k==="preco_unit"&&i.preco_unit>=0)inp.value=money(i.preco_unit);};
+      });
+    });
+    el.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{itens.splice(+b.dataset.del,1);desenhaItens();});
+    desenhaTot();
+  };
+  const desenhaTotSoft=()=>{const sub=totalItens(itens);const desc=semCobr?sub:r2(+o.desconto||0);const t=q("#vtotal");if(t)t.textContent=brl(r2(Math.max(0,sub-desc)));};
+  const addItem=it=>{itens.push({id:novoId(),tipo:"servico",servico_id:null,produto_id:null,descricao:"",qtd:1,preco_unit:0,...it});desenhaItens();};
+  q("#addA").onclick=()=>{addItem({});const ins=q("#itens").querySelectorAll(".itrow[data-n] .d");ins[ins.length-1]&&ins[ins.length-1].focus();};
+  q("#addS").onclick=()=>{
+    if(!S.servicos.some(s=>s.ativo))return toast("Cadastre primeiro os serviços e preços.");
+    let fq="";
+    sheet(`<h2>Adicionar serviço</h2><p>Preços da <b id="lnh"></b>. Toque para adicionar; pode escolher vários.</p><div class="search" style="max-width:none"><input id="sq" type="search" placeholder="Buscar serviço" aria-label="Buscar serviço"></div><div class="list" id="sl" style="max-height:48vh;overflow:auto"></div><div class="actbar" style="margin-top:12px"><button class="btn primary" id="sok">Concluir</button></div>`,d=>{
+      d.querySelector("#lnh").textContent=o.linha==="pesada"?"linha pesada":"linha leve";
+      const des=()=>{
+        const t=semAcento(fq).trim();
+        const l=S.servicos.filter(s=>s.ativo&&(!t||t.split(/\s+/).every(w=>semAcento(s.nome+" "+s.categoria).includes(w)))).sort((a,b)=>(a.categoria||"~").localeCompare(b.categoria||"~","pt-BR")||a.nome.localeCompare(b.nome,"pt-BR"));
+        d.querySelector("#sl").innerHTML=l.map(s=>{const p=precoServ(s,o.linha);return `<div class="item" data-s="${esc(s.id)}"><div class="grow"><div class="t">${esc(s.nome)}</div><div class="d">${esc(s.categoria||"")}</div></div><b>${p==null?'<span class="sub">sem preço</span>':esc(brl(p))}</b></div>`;}).join("")||'<div class="item"><span class="sub">Nenhum serviço encontrado.</span></div>';
+        d.querySelectorAll("#sl [data-s]").forEach(e=>e.onclick=()=>{const s=S.servicos.find(z=>z.id===e.dataset.s);addItem({tipo:"servico",servico_id:s.id,descricao:s.nome,preco_unit:precoServ(s,o.linha)||0});toast("Adicionado: "+s.nome);});
+      };
+      d.querySelector("#sq").oninput=e=>{fq=e.target.value;des();};d.querySelector("#sok").onclick=closeSheet;des();
+    });
+  };
+  q("#addP").onclick=()=>{
+    if(S.produtosErro)return toast(S.produtosErro);
+    let fq="";
+    sheet(`<h2>Adicionar peça ou produto</h2><p>Busque por nome, código do fornecedor ou aplicação. O estoque ainda não é baixado automaticamente (isso vem na próxima etapa).</p><div class="search" style="max-width:none"><input id="sq" type="search" placeholder="Ex.: caixa palio, 1234, tampa" aria-label="Buscar produto"></div><div class="list" id="sl" style="max-height:48vh;overflow:auto"></div><div class="actbar" style="margin-top:12px"><button class="btn primary" id="sok">Concluir</button></div>`,d=>{
+      const des=()=>{
+        const t=semAcento(fq).trim();
+        if(!t){d.querySelector("#sl").innerHTML='<div class="item"><span class="sub">Digite para buscar entre os '+S.produtos.length.toLocaleString("pt-BR")+' produtos.</span></div>';return;}
+        const l=S.produtos.filter(p=>p.ativo&&t.split(/\s+/).every(w=>p._b.includes(w))).slice(0,40);
+        d.querySelector("#sl").innerHTML=l.map(p=>`<div class="item" data-p="${esc(p.id)}"><div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([p.cod_fornecedor&&"cód. "+p.cod_fornecedor,p.fornecedor,+p.estoque>0?"estoque "+fmtQtd(p.estoque):""].filter(Boolean).join(" · "))}</div></div><b>${p.preco_venda==null?'<span class="sub">sem preço</span>':esc(brl(p.preco_venda))}</b></div>`).join("")||'<div class="item"><span class="sub">Nada encontrado.</span></div>';
+        d.querySelectorAll("#sl [data-p]").forEach(e=>e.onclick=()=>{const p=S.produtos.find(z=>z.id===e.dataset.p);addItem({tipo:"produto",produto_id:p.id,descricao:p.nome+(p.cod_fornecedor?" (cód. "+p.cod_fornecedor+")":""),preco_unit:+p.preco_venda||0});toast("Adicionado: "+p.nome);});
+      };
+      d.querySelector("#sq").oninput=e=>{fq=e.target.value;des();};d.querySelector("#sok").onclick=closeSheet;des();
+    });
+  };
+  /* salvar */
+  const lerForm=()=>{
+    o.linha=q("#o_linha").value;o.tipo=q("#o_tipo").value;o.entrada_em=q("#o_ent").value||hojeISO();o.prazo_em=q("#o_prazo").value||null;
+    o.defeito=q("#o_def").value.trim();o.condicao=q("#o_cond").value.trim();o.diagnostico=q("#o_diag").value.trim();o.obs_internas=q("#o_int").value.trim();
+    o.garantia_dias=Math.max(0,parseInt(q("#o_gar").value,10)||0);
+  };
+  const efeitos=(antes,novoSt)=>{
+    const agora=new Date().toISOString();
+    if(novoSt==="aprovado"&&!o.aprovado_em)o.aprovado_em=agora;
+    if(novoSt==="pronto"&&!o.pronto_em)o.pronto_em=agora;
+    if(novoSt==="entregue"){if(!o.entregue_em)o.entregue_em=agora;o.garantia_ate=+o.garantia_dias>0?addDias(hojeISO(),+o.garantia_dias):null;}
+    if(antes==="entregue"&&novoSt!=="entregue"){o.entregue_em=null;o.garantia_ate=null;}
+  };
+  async function salvar(extra,quieto){
+    if(salvando)return null;
+    lerForm();msg("");
+    if(!cliId){msg("Escolha o cliente na lista.");return null;}
+    if(o.prazo_em&&o.prazo_em<o.entrada_em){msg("O prazo prometido não pode ser antes da data de entrada.");return null;}
+    for(const i of itens){
+      if(!String(i.descricao).trim()){msg("Preencha a descrição de todos os itens ou remova os que estiverem vazios.");return null;}
+      if(!(i.qtd>0)){msg("A quantidade de cada item precisa ser maior que zero.");return null;}
+      if(!(i.preco_unit>=0)){msg("Confira o preço de cada item: use apenas números, como 180,00.");return null;}
+    }
+    const sub=totalItens(itens);
+    if(semCobr)o.desconto=sub;
+    if(+o.desconto<0||+o.desconto>sub){msg("O desconto não pode ser maior que o subtotal.");return null;}
+    const antes=o.status;
+    if(extra)Object.assign(o,extra);
+    efeitos(antes,o.status);
+    o.total=r2(Math.max(0,sub-r2(+o.desconto||0)));
+    const x=veicDe(cliId).find(z=>z.id===o.veiculo_id);if(x)o.veiculo_desc=descVeic(x);
+    const obj={cliente_id:cliId,veiculo_id:o.veiculo_id||null,veiculo_desc:o.veiculo_desc||"",linha:o.linha,tipo:o.tipo,os_origem_id:o.tipo==="retorno"?(o.os_origem_id||null):null,status:o.status,entrada_em:o.entrada_em,prazo_em:o.prazo_em,defeito:o.defeito,condicao:o.condicao,diagnostico:o.diagnostico,obs_internas:o.obs_internas,desconto:r2(+o.desconto||0),total:o.total,garantia_dias:o.garantia_dias,garantia_ate:o.garantia_ate||null,aprovado_em:o.aprovado_em||null,aprovado_por:o.aprovado_por||"",pronto_em:o.pronto_em||null,entregue_em:o.entregue_em||null,forma_pgto:o.forma_pgto||"",pago:!!o.pago};
+    salvando=true;["#salvar","#salvar2"].forEach(s=>{const b=q(s);if(b){b.disabled=true;}});
+    try{
+      const{data,error}=await(o.id?supa.from("of_os").update(obj).eq("id",o.id).select().single():supa.from("of_os").insert(obj).select().single());
+      if(error)throw error;
+      o.id=data.id;o.numero=data.numero;
+      const rows=itens.map((i,n)=>({id:i.id,os_id:data.id,tipo:i.tipo,servico_id:i.servico_id||null,produto_id:i.produto_id||null,descricao:String(i.descricao).trim(),qtd:i.qtd,preco_unit:i.preco_unit,ordem:n}));
+      if(rows.length){const{error:e2}=await supa.from("of_os_itens").upsert(rows);if(e2)throw e2;}
+      const fora=itensOrig.filter(id=>!rows.some(r=>r.id===id));
+      if(fora.length){const{error:e3}=await supa.from("of_os_itens").delete().in("id",fora);if(e3)throw e3;}
+      itensOrig=rows.map(r=>r.id);
+      const ix=S.os.findIndex(z=>z.id===data.id);if(ix>=0)S.os[ix]=data;else S.os.push(data);
+      Object.assign(o,data);
+      if(!quieto)toast("Ordem de serviço salva.");
+      return data;
+    }catch(e){msg(erroBanco(e));return null;}
+    finally{salvando=false;["#salvar","#salvar2"].forEach(s=>{const b=q(s);if(b)b.disabled=false;});}
+  }
+  const depoisSalvar=async(extra,aviso)=>{
+    const r=await salvar(extra,!!aviso);if(!r)return null;
+    if(location.hash!=="#/os/"+r.id){history.replaceState(null,"","#/os/"+r.id);}
+    titulo();desenhaBanner();desenhaAnd();if(aviso)toast(aviso);
+    return r;
+  };
+  q("#salvar").onclick=q("#salvar2").onclick=()=>depoisSalvar();
+  /* andamento */
+  const abreWpp=async(extra,gerar,aviso)=>{
+    const w=window.open("","_blank");
+    const r=await depoisSalvar(extra,aviso);
+    if(!r){w&&w.close();return;}
+    const url=urlWpp(cli(),gerar());
+    if(w)w.location.href=url;else sheet(`<h2>Abrir o WhatsApp</h2><p>O navegador bloqueou a nova janela. Toque no botão para abrir a conversa com a mensagem pronta.</p><div class="actbar"><a class="btn primary" target="_blank" rel="noopener" href="${esc(url)}">Abrir o WhatsApp</a><button class="btn sec" id="x">Fechar</button></div>`,d=>{d.querySelector("#x").onclick=closeSheet;});
+  };
+  const pergunta=(titulo,corpo,rotulo,fn)=>sheet(`<h2>${esc(titulo)}</h2>${corpo}<div class="actbar"><button class="btn primary" id="pk">${esc(rotulo)}</button><button class="btn sec" id="pc">Cancelar</button></div>`,d=>{d.querySelector("#pc").onclick=closeSheet;d.querySelector("#pk").onclick=()=>{const r=fn(d);if(r===false)return;closeSheet();};});
+  const desenhaAnd=()=>{
+    const st=o.status;
+    const passos=ST_FLUXO.map(([k,n])=>`<span class="badge ${k===st?(COR_ST[k]||"azul"):""}" style="${k===st?"":"opacity:.55"}">${esc(n)}</span>`).join(" ");
+    const info=[o.aprovado_em&&`Aprovado em ${fmtData(o.aprovado_em)}${o.aprovado_por?" ("+o.aprovado_por+")":""}`,o.pronto_em&&`Ficou pronto em ${fmtData(o.pronto_em)}`,o.entregue_em&&`Entregue em ${fmtData(o.entregue_em)}${o.forma_pgto?" · "+o.forma_pgto:""}${o.pago?" · pago":" · a receber"}`].filter(Boolean);
+    const B=(id,rot,cls,ic)=>`<button class="btn ${cls}" id="${id}" type="button">${ic?IC(ic,"sm")+" ":""}${rot}</button>`;
+    let ac="";
+    if(st==="entrada")ac=B("a_wpp","Enviar orçamento por WhatsApp","primary","message-circle")+B("a_env","Já entreguei o orçamento","sec","send");
+    else if(st==="orcamento")ac=B("a_apr","Cliente aprovou","primary","check")+B("a_rec","Cliente recusou","danger","x")+B("a_wpp","Reenviar por WhatsApp","sec","message-circle");
+    else if(st==="aprovado")ac=B("a_ini","Iniciar o serviço","primary","wrench");
+    else if(st==="servico")ac=B("a_pro","Serviço pronto","primary","package-check");
+    else if(st==="pronto")ac=B("a_ent","Entregar ao cliente","primary","badge-check")+B("a_wpp2","Avisar que está pronto","sec","message-circle");
+    else if(st==="entregue")ac=B("a_ret","Abrir retorno (garantia)","sec","rotate-ccw");
+    else ac=B("a_reab","Reabrir (voltar para Entrada)","sec","rotate-ccw");
+    q("#and").innerHTML=`<div class="badges" style="margin:0 0 12px">${st==="recusado"||st==="cancelado"?`<span class="badge ${COR_ST[st]}">${esc(NOME_ST[st])}</span>`:passos}</div>
+      ${info.length?`<p style="margin:0 0 12px">${info.map(esc).join("<br>")}</p>`:""}
+      <div class="actbar" style="margin-bottom:14px">${ac}</div>
+      <div class="f" style="margin:0"><label for="o_st">Mudar a situação manualmente</label><div class="row"><select id="o_st" style="flex:1">${Object.keys(NOME_ST).map(k=>`<option value="${k}" ${k===st?"selected":""}>${esc(NOME_ST[k])}</option>`).join("")}</select><button class="btn sec sm" id="a_set" type="button">Aplicar</button></div></div>`;
+    const on=(id,fn)=>{const e=q(id);if(e)e.onclick=fn;};
+    on("#a_wpp",()=>abreWpp({status:"orcamento"},()=>msgOrcamento(o,cli(),itens),"Situação: orçamento enviado."));
+    on("#a_env",()=>depoisSalvar({status:"orcamento"},"Situação: orçamento enviado."));
+    on("#a_apr",()=>pergunta("Como o cliente aprovou?",`<div class="f"><label for="pa">Forma de aprovação</label><select id="pa">${FORMAS_APROV.map(f=>`<option>${esc(f)}</option>`).join("")}</select></div>`,"Registrar aprovação",d=>{depoisSalvar({status:"aprovado",aprovado_por:d.querySelector("#pa").value},"Orçamento aprovado.");}));
+    on("#a_rec",()=>confirma("Cliente recusou?","A ordem vai para \"Recusadas\". Você pode reabrir depois.","Sim, recusou",()=>depoisSalvar({status:"recusado"},"Orçamento recusado.")));
+    on("#a_ini",()=>depoisSalvar({status:"servico"},"Serviço iniciado."));
+    on("#a_pro",()=>depoisSalvar({status:"pronto"},"Serviço pronto."));
+    on("#a_wpp2",()=>abreWpp(null,()=>msgPronto(o,cli())));
+    on("#a_ent",()=>pergunta("Entregar ao cliente",`<div class="f"><label for="pf">Forma de pagamento</label><select id="pf">${FORMAS_PGTO.map(f=>`<option>${esc(f)}</option>`).join("")}</select></div><label class="chk"><input type="checkbox" id="pp" checked> Já foi pago</label><p style="margin:8px 0 0">A garantia de ${+o.garantia_dias||0} dias começa hoje.</p>`,"Confirmar entrega",d=>{depoisSalvar({status:"entregue",forma_pgto:d.querySelector("#pf").value,pago:d.querySelector("#pp").checked},"Entrega registrada.");}));
+    on("#a_ret",()=>{if(!o.id)return;location.hash="#/os/novo?retorno="+o.id;});
+    on("#a_reab",()=>depoisSalvar({status:"entrada"},"Ordem reaberta."));
+    on("#a_set",()=>depoisSalvar({status:q("#o_st").value},"Situação alterada."));
+  };
+  /* impressão */
+  const dadosDoc=()=>{lerForm();const sub=totalItens(itens);const x={...o};if(semCobr)x.desconto=sub;x.total=r2(Math.max(0,sub-(+x.desconto||0)));return x;};
+  q("#imp").onclick=async()=>{if(!o.id){const r=await depoisSalvar(null,"Ordem salva.");if(!r)return;}imprimir(docOS(dadosDoc(),cli(),itens),"size:A4;margin:12mm");};
+  q("#etq").onclick=async()=>{if(!o.id){const r=await depoisSalvar(null,"Ordem salva.");if(!r)return;}imprimir(docEtiqueta(dadosDoc(),cli()),"size:100mm 60mm;margin:3mm");};
+  const ex=q("#excluir");
+  ex&&(ex.onclick=()=>confirma("Excluir esta ordem de serviço?","Os itens dela também serão apagados e isso não pode ser desfeito. Se o serviço foi cancelado, é melhor mudar a situação para Cancelado.","Excluir",async()=>{
+    const{error}=await supa.from("of_os").delete().eq("id",o.id);
+    if(error)return toast(erroBanco(error));
+    S.os=S.os.filter(z=>z.id!==o.id);toast("Ordem de serviço excluída.");location.hash="#/os";
+  }));
+  desenhaBanner();desenhaItens();desenhaAnd();
+}
+
 /* ===================== backup ===================== */
 function telaBackup(v){
   const ult=lsGet("of_backup");
@@ -1043,14 +1492,14 @@ function telaBackup(v){
     <div class="dash">
       <div class="card"><h2>Baixar uma cópia dos seus dados</h2>
         <p>O plano gratuito do banco de dados não faz backup automático. Por isso, baixe uma cópia <b>uma vez por mês</b> e guarde o arquivo no seu computador e em um pen drive ou no Google Drive.</p>
-        <p>O arquivo é uma planilha do Excel com uma aba para clientes, uma para veículos, uma para serviços, uma para produtos e peças (com o estoque) e uma para os dados da empresa.</p>
+        <p>O arquivo é uma planilha do Excel com uma aba para clientes, uma para veículos, uma para serviços, uma para produtos e peças (com o estoque), duas para as ordens de serviço (e seus itens) e uma para os dados da empresa.</p>
         <div id="bm"></div>
         <button class="btn primary" id="bk">${IC("download","sm")} Baixar backup (.xlsx)</button>
         <p style="margin-top:14px">${ult?"Último backup neste computador: <b>"+esc(fmtData(ult))+"</b> (há "+diasDesde(ult)+" dias).":"Você ainda não baixou nenhum backup neste computador."}</p>
       </div>
       <div class="card"><h2>O que entra no backup</h2>
-        <ul class="futuro"><li>${IC("users","sm")}<span><b>${S.clientes.length}</b> clientes</span></li><li>${IC("car-front","sm")}<span><b>${S.veiculos.length}</b> veículos e máquinas</span></li><li>${IC("wrench","sm")}<span><b>${S.servicos.length}</b> serviços</span></li><li>${IC("package","sm")}<span><b>${S.produtos.length.toLocaleString("pt-BR")}</b> produtos e peças</span></li><li>${IC("building-2","sm")}<span>Dados da empresa</span></li></ul>
-        <p style="margin-top:12px">As ordens de serviço, o estoque e o financeiro entram no backup assim que essas partes do app forem criadas.</p>
+        <ul class="futuro"><li>${IC("users","sm")}<span><b>${S.clientes.length}</b> clientes</span></li><li>${IC("car-front","sm")}<span><b>${S.veiculos.length}</b> veículos e máquinas</span></li><li>${IC("wrench","sm")}<span><b>${S.servicos.length}</b> serviços</span></li><li>${IC("package","sm")}<span><b>${S.produtos.length.toLocaleString("pt-BR")}</b> produtos e peças</span></li><li>${IC("clipboard-list","sm")}<span><b>${S.os.length}</b> ordens de serviço (com todos os itens)</span></li><li>${IC("building-2","sm")}<span>Dados da empresa</span></li></ul>
+        <p style="margin-top:12px">O estoque e o financeiro entram no backup assim que essas partes do app forem criadas.</p>
       </div>
     </div>`;
   v.querySelector("#bk").onclick=async()=>{
@@ -1065,6 +1514,12 @@ function telaBackup(v){
       add("Veículos",S.veiculos.map(x=>({Cliente:cn(x.cliente_id),Placa:fmtPlaca(x.placa),Tipo:nomeTipoVeic(x.tipo),Linha:x.linha,Marca:x.marca,Modelo:x.modelo,Ano:x.ano,Cor:x.cor,Observações:x.obs,"Criado em":x.criado_em})));
       add("Serviços",S.servicos.map(s=>({Serviço:s.nome,Categoria:s.categoria,"Preço linha leve":s.preco_leve,"Preço linha pesada":s.preco_pesada,"Tempo (min)":s.tempo_min,"Garantia (dias)":s.garantia_dias,Descrição:s.descricao,Ativo:s.ativo?"sim":"não"})));
       add("Produtos",S.produtos.map(p=>({Produto:p.nome,"Cód. fornecedor":p.cod_fornecedor,Fornecedor:p.fornecedor,"Cód. interno":p.codigo_interno,Categoria:p.categoria,Montadora:p.montadora,Linha:p.linha,Importado:p.importado?"sim":"não",Posição:p.posicao,Aplicação:p.aplicacao,Medidas:p.medidas,Unidade:p.unidade,Estoque:p.estoque,"Estoque mínimo":p.estoque_minimo,"Preço de custo":p.preco_custo,"Preço de venda":p.preco_venda,Localização:p.localizacao,Observações:p.obs,Ativo:p.ativo?"sim":"não"})));
+      if(!S.osErro){
+        const its=await pagina("of_os_itens");
+        const nos=id=>{const x=osPorId(id);return x?x.numero:"";};
+        add("Ordens de serviço",S.os.slice().sort((a,b)=>a.numero-b.numero).map(o=>({"Nº":o.numero,Cliente:cn(o.cliente_id),"Veículo / equipamento":o.veiculo_desc,Linha:o.linha,Tipo:o.tipo==="retorno"?"retorno em garantia":"normal","Retorno da OS":o.os_origem_id?nos(o.os_origem_id):"",Situação:NOME_ST[o.status]||o.status,Entrada:o.entrada_em,Prazo:o.prazo_em,Defeito:o.defeito,Condição:o.condicao,Diagnóstico:o.diagnostico,"Anotações internas":o.obs_internas,Desconto:o.desconto,Total:o.total,"Garantia (dias)":o.garantia_dias,"Garantia até":o.garantia_ate,"Aprovado em":o.aprovado_em,"Aprovado por":o.aprovado_por,"Pronto em":o.pronto_em,"Entregue em":o.entregue_em,"Forma de pagamento":o.forma_pgto,Pago:o.pago?"sim":"não"})));
+        add("Itens das OS",its.map(i=>({"Nº da OS":nos(i.os_id),Tipo:i.tipo==="produto"?"peça/produto":"serviço",Descrição:i.descricao,Qtd:i.qtd,"Preço unitário":i.preco_unit,Subtotal:r2(i.qtd*i.preco_unit),Ordem:i.ordem})).sort((a,b)=>a["Nº da OS"]-b["Nº da OS"]||a.Ordem-b.Ordem));
+      }
       const e=S.empresa||{};
       add("Empresa",[{Nome:e.nome,"Razão social":e.razao_social,CNPJ:e.cnpj,IE:e.ie,Telefone:e.telefone,WhatsApp:e.whatsapp,"E-mail":e.email,CEP:e.cep,Endereço:e.endereco,Número:e.numero,Complemento:e.complemento,Bairro:e.bairro,Cidade:e.cidade,UF:e.uf,"Garantia padrão (dias)":e.garantia_dias,"Termo de garantia":e.termo_garantia,Rodapé:e.rodape}]);
       X.writeFile(wb,"oficina-backup-"+hojeISO()+".xlsx");

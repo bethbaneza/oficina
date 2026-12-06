@@ -17,6 +17,14 @@ Depois, no app: **Produtos e peças → Catálogo de fornecedor → Super Soldas
 fornecedor, medidas e aplicação, **com estoque zerado e sem preço**. Pode repetir o comando quando quiser: quem já
 está cadastrado não é alterado nem duplicado.
 
+### 1c. Criar as tabelas das ordens de serviço (Etapa 2)
+
+Rode `supabase-oficina-os.sql` (SQL Editor → New query → cole → Run). Devem aparecer **4 linhas "ok"**.
+Depois, no app: **Ordens de serviço → Nova ordem de serviço**. Fluxo: entrada → orçamento enviado (WhatsApp) →
+aprovado → em serviço → pronto → entregue (a garantia começa a contar na entrega). Se o cliente voltar com
+problema, abra a ordem entregue e toque em **Abrir retorno (garantia)**.
+Para imprimir: botão **Imprimir** (A4) e **Etiqueta** (100 × 60 mm; ajuste o tamanho do papel na janela de impressão).
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:

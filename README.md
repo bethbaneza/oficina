@@ -7,6 +7,8 @@ Sistema de gestão da **Radiadores Banheza** (linha leve e linha pesada).
 - Etapa 1: clientes, veículos/máquinas, serviços e preços por linha, importação de planilha, backup.
 - Produtos e peças: cadastro com código do fornecedor, estoque inicial zerado e catálogo da Super Soldas
   (`produtos-super-soldas.json`, ~1.960 itens) que o app importa com um clique.
-- Próximas etapas: ordens de serviço e orçamentos, estoque e vendas, financeiro e relatórios, NF-e via Bling.
+- Etapa 2: ordens de serviço e orçamentos (quadro por situação, orçamento e aviso por WhatsApp, garantia e
+  retorno, impressão A4 e etiqueta). Tabelas `of_os` e `of_os_itens` (`supabase-oficina-os.sql`).
+- Próximas etapas: fotos na entrada, estoque e vendas, financeiro e relatórios, NF-e via Bling.
 
 Instalação: veja [SETUP-OFICINA.md](SETUP-OFICINA.md).
