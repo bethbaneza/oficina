@@ -1,0 +1,1116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#001030">
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="Banheza Oficina — gestão da Radiadores Banheza: clientes, veículos, serviços e ordens de serviço.">
+<title>Banheza Oficina</title>
+<link rel="icon" type="image/png" href="assets/symbol-b.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700&family=Montserrat:wght@400;500;600&display=swap">
+<style>
+:root{
+  /* tokens da marca Banheza (design system) — identidade navy + azul/ciano, como a marca-mãe e o Pool */
+  --navy-950:#000b21;--navy-900:#001030;--navy-800:#001840;--navy-700:#002048;--navy-600:#002858;--navy-500:#003068;
+  --blue-700:#0050d1;--blue-600:#0070e0;--blue-500:#0090f8;--cyan-500:#00c8f8;--cyan-300:#7ee4fb;--cyan-100:#d6f4fd;
+  --ok:#00c868;--ok-soft:#d5f7e3;--ok-ink:#006b3c;
+  --white:#fff;--n-50:#f5f7fa;--n-100:#e9edf3;--n-200:#d6dde7;--n-300:#b9c4d2;--n-400:#8a97a8;--n-500:#5d6a7e;--n-600:#3f4a5e;--n-700:#2a3247;
+  --danger:#e2453c;--danger-soft:#fdeceb;--warn:#f2a71b;--warn-soft:#fff4dc;
+  --grad-pool:linear-gradient(180deg,var(--navy-800) 0%,var(--navy-600) 60%,var(--blue-700) 100%);
+  --display:"Exo 2",system-ui,sans-serif;--font:"Montserrat",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r-field:14px;--r-card:20px;--ease:cubic-bezier(.2,.6,.2,1);
+  --nav-h:64px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--n-50);color:var(--n-700);font:400 15px/1.55 var(--font);-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.2;letter-spacing:-.01em;color:var(--navy-900);margin:0;text-wrap:balance}
+[hidden]{display:none!important}
+a{color:var(--blue-700)}
+button{font-family:inherit}
+:focus-visible{outline:3px solid rgba(0,144,248,.35);outline-offset:2px}
+.ic{display:inline-block;width:20px;height:20px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat;flex:none;vertical-align:middle}
+.ic.sm{width:16px;height:16px}
+
+/* logotipo */
+.lockup{display:flex;align-items:center;gap:12px}
+.lockup img.mk{width:40px;height:40px;object-fit:contain}
+.lockup .wm{display:flex;flex-direction:column;align-items:flex-end;line-height:1}
+.lockup .wm img{height:15px;width:auto;display:block}
+.lockup .wm span{font:600 9.5px/1 var(--display);letter-spacing:.34em;margin-right:-.34em;color:var(--cyan-500);margin-top:6px}
+.lockup.sm img.mk{width:30px;height:30px}.lockup.sm .wm img{height:12px}.lockup.sm .wm span{font-size:8px;margin-top:5px}
+
+/* ---------- login ---------- */
+.auth{min-height:100vh;min-height:100dvh;background:var(--grad-pool);color:var(--white);display:flex;flex-direction:column}
+.auth .in{width:100%;max-width:440px;margin:0 auto;padding:max(56px,env(safe-area-inset-top)) 28px 24px;flex:1}
+.auth .lockup{margin-bottom:44px}
+.auth h1{color:var(--white);font-size:26px;margin-bottom:6px}
+.auth .sub{margin:0 0 26px;color:rgba(255,255,255,.74)}
+.afield{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.afield label{font:500 13px/1.2 var(--font);color:rgba(255,255,255,.86)}
+.afield input{height:50px;border-radius:var(--r-field);border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:var(--white);padding:0 16px;font:400 15px var(--font);width:100%}
+.afield input::placeholder{color:rgba(255,255,255,.5)}
+.afield input:focus{outline:none;border-color:var(--cyan-300);box-shadow:0 0 0 3px rgba(0,200,248,.22)}
+.linkrow{display:flex;justify-content:flex-end;margin:-4px 0 18px;font:500 13px var(--font)}
+.linkrow button{background:none;border:0;padding:8px 0;color:var(--cyan-300);font:inherit;cursor:pointer;min-height:44px}
+.auth .foot{padding:0 28px max(28px,env(safe-area-inset-bottom));text-align:center;font:400 12px var(--font);color:rgba(255,255,255,.7)}
+.msg{border-radius:12px;padding:12px 14px;margin:0 0 16px;font:500 13.5px/1.45 var(--font)}
+.msg.err{background:var(--danger-soft);color:#8a1f18}
+.msg.ok{background:var(--ok-soft);color:#00331f}
+.msg.warn{background:var(--warn-soft);color:#6b4600}
+.msg.info{background:var(--cyan-100);color:#00356b}
+
+/* ---------- botões ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;border-radius:var(--r-field);border:1px solid transparent;font:600 14.5px var(--font);cursor:pointer;transition:transform .12s var(--ease),background .2s var(--ease);text-decoration:none;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.btn[disabled]{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn.block{width:100%}
+.btn.primary{background:var(--blue-500);color:var(--white);box-shadow:0 6px 16px rgba(0,112,224,.28)}
+.btn.primary:hover{background:var(--blue-700);transform:translateY(-1px)}
+.btn.sec{background:var(--white);color:var(--navy-900);border-color:var(--n-200)}
+.btn.sec:hover{background:var(--n-100)}
+.btn.danger{background:var(--white);color:var(--danger);border-color:#f2c4c1}
+.btn.danger:hover{background:var(--danger-soft)}
+.btn.sm{height:40px;padding:0 14px;font-size:13px}
+.btn.ghostw{background:transparent;color:var(--white);border-color:rgba(255,255,255,.3)}
+.btn.ghostw:hover{background:rgba(255,255,255,.08)}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--n-200);background:var(--white);color:var(--n-600);display:inline-grid;place-items:center;cursor:pointer;text-decoration:none}
+.iconbtn:hover{background:var(--n-100)}
+
+/* ---------- aplicativo ---------- */
+.top{background:var(--navy-900);color:var(--white);padding:max(12px,env(safe-area-inset-top)) 20px 12px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}
+.wrap{max-width:none;margin:0;padding:20px 16px calc(var(--nav-h) + 32px)}
+.wrap h1{font-size:26px;margin-bottom:6px}
+.eyebrow{font:600 11px/1 var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--blue-700);margin:0 0 10px}
+.lead{margin:0 0 20px;color:var(--n-500)}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.row.between{justify-content:space-between}
+.grow{flex:1;min-width:0}
+.card{background:var(--white);border:1px solid var(--n-200);border-radius:var(--r-card);padding:20px;box-shadow:0 1px 2px rgba(0,16,48,.05);margin-bottom:16px}
+.card h2{font-size:17px;margin-bottom:14px}
+.card p{margin:0 0 10px;color:var(--n-500)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+@media (max-width:520px){.grid2,.grid3{grid-template-columns:1fr}.grid2.keep{grid-template-columns:1fr 1fr}}
+.f{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;min-width:0}
+.f label{font:500 12.5px/1.2 var(--font);color:var(--n-600)}
+.f input,.f select,.f textarea{height:46px;border-radius:var(--r-field);border:1px solid var(--n-300);background:var(--white);color:var(--n-700);padding:0 14px;font:400 15px var(--font);width:100%}
+.f textarea{height:auto;min-height:84px;padding:12px 14px;resize:vertical}
+.f input:focus,.f select:focus,.f textarea:focus{outline:none;border-color:var(--blue-500);box-shadow:0 0 0 3px rgba(0,144,248,.18)}
+.f .hint{font:400 12px/1.3 var(--font);color:var(--n-500)}
+.search{position:relative;margin-bottom:14px;max-width:560px}
+.search input{height:48px;border-radius:var(--r-field);border:1px solid var(--n-300);padding:0 16px 0 44px;width:100%;font:400 15px var(--font);background:var(--white)}
+.search input:focus{outline:none;border-color:var(--blue-500);box-shadow:0 0 0 3px rgba(0,144,248,.18)}
+.search .ic{position:absolute;left:14px;top:14px;color:var(--n-400)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scrollbar-width:thin}
+.chip{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--n-300);background:var(--white);color:var(--n-600);font:500 13px var(--font);white-space:nowrap;cursor:pointer;flex:none}
+.chip.on{background:var(--blue-700);border-color:var(--blue-700);color:var(--white)}
+.list{background:var(--white);border:1px solid var(--n-200);border-radius:var(--r-card);overflow:hidden}
+.item{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--n-100);text-decoration:none;color:inherit;cursor:pointer;min-height:64px}
+.item:last-child{border-bottom:0}
+.item:hover{background:var(--n-50)}
+.item .t{font-weight:600;color:var(--navy-900);line-height:1.3;overflow:hidden;text-overflow:ellipsis}
+.item .d{font-size:13px;color:var(--n-500);line-height:1.35}
+.avatar{width:42px;height:42px;border-radius:12px;background:var(--cyan-100);color:var(--blue-700);display:grid;place-items:center;font:700 16px var(--display);flex:none}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;background:var(--n-100);color:var(--n-500);font:600 11px var(--font);white-space:nowrap}
+.badge.good{background:var(--ok-soft);color:var(--ok-ink)}
+.badge.warn{background:var(--warn-soft);color:#7a5200}
+.badge.crit{background:var(--danger-soft);color:#9a2a22}
+.badge.azul{background:var(--cyan-100);color:#00478f}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.empty{background:var(--white);border:1px dashed var(--n-300);border-radius:var(--r-card);padding:28px 20px;text-align:center}
+.empty p{margin:0 0 16px;color:var(--n-500)}
+.sec-h{display:flex;align-items:center;justify-content:space-between;margin:22px 0 10px}
+.sec-h h2{font-size:16px}
+.actbar{display:flex;gap:10px;flex-wrap:wrap}
+.nav{position:fixed;left:0;right:0;bottom:0;height:calc(var(--nav-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--white);border-top:1px solid var(--n-200);display:flex;z-index:6}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:var(--n-500);font:500 11px var(--font)}
+.nav a.on{color:var(--blue-700)}
+.tblwrap{overflow:auto;border:1px solid var(--n-200);border-radius:16px;background:var(--white)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{background:var(--n-50);text-align:left;padding:10px 12px;font:600 11px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--n-500);position:sticky;top:0}
+td{padding:10px 12px;border-top:1px solid var(--n-100);vertical-align:top}
+.tbl-click tbody tr{cursor:pointer}
+.tbl-click tbody tr:hover{background:var(--n-50)}
+.tbl-click td,.tbl-click th{padding:12px 14px}
+.progress{height:10px;border-radius:999px;background:var(--n-100);overflow:hidden}
+.progress>i{display:block;height:100%;background:var(--blue-500);width:0;transition:width .3s var(--ease)}
+.maprow{display:grid;grid-template-columns:1fr 1.2fr;gap:10px;align-items:center;margin-bottom:10px}
+.maprow .f{margin:0}
+.maprow .lab{font:500 13.5px var(--font);color:var(--n-700)}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font:500 14px var(--font);color:var(--n-700)}
+.chk input{width:20px;height:20px;accent-color:var(--blue-700)}
+.steps{display:flex;gap:6px;margin:0 0 18px}
+.steps i{flex:1;height:5px;border-radius:999px;background:var(--n-200)}
+.steps i.on{background:var(--blue-500)}
+.scrim{position:fixed;inset:0;background:rgba(0,11,33,.6);backdrop-filter:blur(3px);z-index:20;display:grid;place-items:end center}
+.sheet{background:var(--white);border-radius:28px 28px 0 0;width:100%;max-width:560px;padding:22px 20px calc(22px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.sheet h2{font-size:19px;margin-bottom:8px}
+.sheet p{margin:0 0 16px;color:var(--n-500)}
+.toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 20px);transform:translateX(-50%);background:var(--navy-900);color:var(--white);padding:12px 18px;border-radius:14px;font:500 13.5px var(--font);z-index:30;max-width:90vw;text-align:center}
+.loading{min-height:100vh;display:grid;place-items:center;background:var(--grad-pool)}
+.loading img{width:56px;height:56px;object-fit:contain;animation:fade .6s var(--ease) both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.pickbox{border:1px solid var(--n-200);border-radius:14px;max-height:220px;overflow:auto;margin-top:6px;background:var(--white)}
+.pickbox button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--n-100);padding:10px 14px;cursor:pointer;font:500 14px var(--font);color:var(--n-700)}
+.pickbox button:hover{background:var(--n-50)}
+.pickbox small{display:block;color:var(--n-500);font-weight:400}
+
+/* ===== layout: celular + computador em tela cheia ===== */
+.ph{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.ph h1{margin:0}
+.side{display:none}
+.main{min-width:0}
+.sidenav{display:flex;flex-direction:column;gap:4px}
+.sidenav a{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;color:rgba(255,255,255,.78);text-decoration:none;font:500 14px var(--font)}
+.sidenav a:hover{background:rgba(255,255,255,.08)}
+.sidenav a.on{background:rgba(255,255,255,.14);color:#fff}
+.sidenav a.soon{opacity:.5;pointer-events:none}
+.sidenav a.soon em{margin-left:auto;font:600 9.5px var(--font);letter-spacing:.06em;text-transform:uppercase;font-style:normal;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:2px 7px}
+.sidenav .sep{height:1px;background:rgba(255,255,255,.12);margin:8px 6px}
+.who{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;color:rgba(255,255,255,.8);font:500 13px var(--font)}
+.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (min-width:900px){
+  .side{display:flex;flex-direction:column;gap:26px;position:fixed;left:0;top:0;bottom:0;width:244px;background:var(--grad-pool);padding:24px 16px;z-index:6;overflow-y:auto;color:#fff}
+  .main{margin-left:244px}
+  .top{display:none}.nav{display:none}
+  .wrap{padding:28px 36px 56px}
+  .toast{bottom:24px}
+  .scrim{place-items:center}
+  .sheet{border-radius:24px;max-width:640px;padding-bottom:22px}
+}
+.kpis4{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:16px}
+@media (min-width:900px){.kpis4{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--white);border:1px solid var(--n-200);border-radius:16px;padding:14px 16px}
+.kpi b{display:block;font:600 26px var(--display);color:var(--navy-900)}
+.kpi span{font-size:12.5px;color:var(--n-500)}
+.dash{display:grid;gap:16px;grid-template-columns:1fr;align-items:start}
+@media (min-width:900px){.dash{grid-template-columns:repeat(2,1fr)}}
+.dash .card{margin:0}
+.formgrid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media (min-width:900px){.formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1500px){.formgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.formgrid .card{margin-bottom:0}
+.formgrid .span2{grid-column:1/-1}
+.only-desk{display:none}
+@media (min-width:900px){.only-desk{display:block}.only-mob{display:none}}
+.passos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.passos li{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--n-200);border-radius:14px;background:var(--white);text-decoration:none;color:inherit}
+.passos li.feito{background:var(--n-50);color:var(--n-500)}
+.passos li .ck{width:26px;height:26px;border-radius:50%;border:2px solid var(--n-300);display:grid;place-items:center;flex:none;color:#fff}
+.passos li.feito .ck{background:var(--ok);border-color:var(--ok)}
+.passos li .t{font-weight:600;color:var(--navy-900)}
+.passos li.feito .t{color:var(--n-500);text-decoration:line-through}
+.passos li .d{font-size:13px;color:var(--n-500)}
+.futuro{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.futuro li{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--n-600)}
+.futuro b{color:var(--navy-900)}
+.onlyprint{display:none}
+</style>
+</head>
+<body>
+
+<div id="v-load" class="loading"><img src="assets/symbol-b.png" alt="Banheza Oficina"></div>
+
+<!-- ENTRAR / NOVA SENHA -->
+<main id="v-auth" class="auth" hidden>
+  <div class="in">
+    <div class="lockup"><img class="mk" src="assets/symbol-b.png" alt=""><div class="wm"><img src="assets/wordmark-white.png" alt="Banheza"><span>OFICINA</span></div></div>
+    <h1 id="a-title">Entrar</h1>
+    <p class="sub" id="a-sub">Acesso restrito à Radiadores Banheza.</p>
+    <div id="a-msg" class="msg" hidden role="status"></div>
+    <form id="a-form" novalidate>
+      <div class="afield" id="f-email"><label for="i-email">E-mail</label><input id="i-email" type="email" autocomplete="username" inputmode="email" placeholder="voce@exemplo.com.br"></div>
+      <div class="afield" id="f-senha"><label for="i-senha">Senha</label><input id="i-senha" type="password" autocomplete="current-password" placeholder="Sua senha"></div>
+      <div class="linkrow"><button type="button" id="b-forgot">Esqueci a senha</button></div>
+      <button class="btn primary block" id="b-go" type="submit" style="height:52px">Entrar</button>
+    </form>
+  </div>
+  <div class="foot">Tecnologia que simplifica o seu trabalho.</div>
+</main>
+
+<!-- APLICATIVO -->
+<div id="v-app" hidden>
+  <aside class="side" id="side">
+    <div class="lockup"><img class="mk" src="assets/symbol-b.png" alt=""><div class="wm"><img src="assets/wordmark-white.png" alt="Banheza"><span>OFICINA</span></div></div>
+    <nav class="sidenav" id="sidenav"></nav>
+    <div class="who"><span id="who-nome"></span><button class="btn ghostw sm" id="b-sair" type="button">Sair</button></div>
+  </aside>
+  <div class="main">
+    <header class="top"><div class="lockup sm"><img class="mk" src="assets/symbol-b.png" alt=""><div class="wm"><img src="assets/wordmark-white.png" alt="Banheza"><span>OFICINA</span></div></div></header>
+    <div class="wrap" id="view"></div>
+  </div>
+  <nav class="nav" id="nav"></nav>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+"use strict";
+/* Chaves públicas do projeto (a "publishable" é feita para ficar no navegador; a segurança está nas regras do banco). */
+const SUPABASE_URL="https://cahfugahdvrdpymztyhz.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_aKCOaHv4l8yzx4KDScxnFw_EsFu9ujS";
+
+/* ===================== utilitários ===================== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const RE_ACENTOS=new RegExp("["+String.fromCharCode(768)+"-"+String.fromCharCode(879)+"]","g");
+const semAcento=s=>String(s==null?"":s).normalize("NFD").replace(RE_ACENTOS,"").toLowerCase();
+const chave=s=>semAcento(s).replace(/[^a-z0-9]/g,"");
+const dig=s=>String(s==null?"":s).replace(/\D/g,"");
+const fmtData=d=>{try{return new Date(d).toLocaleDateString("pt-BR");}catch(e){return "";}};
+const IC=(n,c)=>`<span class="ic ${c||""}" style="--i:url(https://unpkg.com/lucide-static@0.454.0/icons/${n}.svg)"></span>`;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function fmtDoc(s){const d=dig(s);if(d.length===14)return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,"$1.$2.$3/$4-$5");if(d.length===11)return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"$1.$2.$3-$4");return String(s||"").trim();}
+function fmtCep(s){const d=dig(s);return d.length===8?d.slice(0,5)+"-"+d.slice(5):String(s||"").trim();}
+function fmtTel(s){let d=dig(s);if(d.length>=12&&d.startsWith("55"))d=d.slice(2);if(d.length===11)return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;if(d.length===10)return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;return String(s||"").trim();}
+const hrefTel=s=>{const d=dig(s);return d?"tel:+55"+(d.startsWith("55")&&d.length>11?d.slice(2):d):"";};
+const hrefWpp=s=>{let d=dig(s);if(d.length>=12&&d.startsWith("55"))d=d.slice(2);return d.length>=10?"https://wa.me/55"+d:"";};
+const ehCelular=s=>{let d=dig(s);if(d.length>=12&&d.startsWith("55"))d=d.slice(2);return d.length===11&&d[2]==="9";};
+const nomeCli=c=>(c.fantasia||c.razao||"").trim();
+const iniciais=c=>(nomeCli(c).replace(/[^A-Za-zÀ-ÿ0-9]/g," ").trim()[0]||"?").toUpperCase();
+
+function toast(t){const e=document.createElement("div");e.className="toast";e.textContent=t;e.setAttribute("role","status");document.body.appendChild(e);setTimeout(()=>e.remove(),3200);}
+function sheet(html,onReady){
+  closeSheet();
+  const d=document.createElement("div");d.className="scrim";d.id="scrim";d.innerHTML=`<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  d.addEventListener("click",e=>{if(e.target===d)closeSheet();});document.body.appendChild(d);
+  onReady&&onReady(d);return d;
+}
+function closeSheet(){const d=$("#scrim");if(d)d.remove();}
+function confirma(titulo,texto,rotulo,fn){
+  sheet(`<h2>${esc(titulo)}</h2><p>${esc(texto)}</p><div class="actbar"><button class="btn sec" id="cn">Cancelar</button><button class="btn danger" id="cs">${esc(rotulo)}</button></div>`,d=>{
+    d.querySelector("#cn").onclick=closeSheet;d.querySelector("#cs").onclick=()=>{closeSheet();fn();};
+  });
+}
+
+/* ===================== CSV / planilha ===================== */
+function lerCSV(texto){
+  texto=String(texto||"");if(texto.charCodeAt(0)===65279)texto=texto.slice(1);
+  const prim=texto.split(/\r?\n/)[0]||"";
+  const sep=[";","\t",","].map(s=>[s,prim.split(s).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const linhas=[];let cel="",lin=[],asp=false;
+  const fim=()=>{lin.push(cel);cel="";if(lin.some(x=>x.trim()!==""))linhas.push(lin);lin=[];};
+  for(let i=0;i<texto.length;i++){
+    const c=texto[i];
+    if(asp){if(c==='"'){if(texto[i+1]==='"'){cel+='"';i++;}else asp=false;}else cel+=c;}
+    else if(c==='"')asp=true;
+    else if(c===sep){lin.push(cel);cel="";}
+    else if(c==="\n"||c==="\r"){if(c==="\r"&&texto[i+1]==="\n")i++;fim();}
+    else cel+=c;
+  }
+  if(cel!==""||lin.length)fim();
+  return linhas;
+}
+function decodifica(buf){
+  try{return new TextDecoder("utf-8",{fatal:true}).decode(buf);}
+  catch(e){return new TextDecoder("windows-1252").decode(buf);}   // planilhas antigas (Excel em português)
+}
+function parseMoney(s){
+  const orig=String(s==null?"":s).trim();s=orig.replace(/[^\d.,-]/g,"");
+  if(!s)return orig?NaN:null;   // campo vazio = sem venda; texto sem número = valor inválido
+  if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");   // "1.234" = mil duzentos e trinta e quatro
+  const n=parseFloat(s);return isFinite(n)&&n>=0?Math.round(n*100)/100:NaN;
+}
+const money=n=>(+n||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+function chaveCab(h){return semAcento(h).replace(/\s+/g," ").trim();}
+function adivinhar(cab){
+  const map={},usado=new Set(),norm=cab.map(chaveCab);
+  const salvo=(()=>{try{return JSON.parse(localStorage.getItem("of_map_"+norm.join("|"))||"null");}catch(e){return null;}})();
+  if(salvo){for(const k in salvo){if(salvo[k]>=0&&salvo[k]<cab.length)map[k]=salvo[k];}return{map,salvo:true};}
+  for(const f of CAMPOS){
+    const i=norm.findIndex((h,ix)=>!usado.has(ix)&&f.syn.includes(h));
+    if(i>=0){map[f.k]=i;usado.add(i);}
+  }
+  return{map,salvo:false};
+}
+function limpaEndereco(o){
+  let rua=String(o.endereco||"").trim().replace(/[,\s]+$/,"").replace(/\s{2,}/g," ");
+  let num=String(o.numero||"").trim().replace(/\s{2,}/g," "),comp=String(o.complemento||"").trim();
+  const m=/^(.*?),\s*(\d+[A-Za-z]?)$/.exec(rua);
+  if(m){
+    if(!num||/^s\/?n$/i.test(num)||!/^\d/.test(num)){ if(num&&!/^s\/?n$/i.test(num))comp=(comp+" "+num).trim(); num=m[2]; }
+    rua=m[1].trim();
+  }
+  if(/^s\/?n$/i.test(num))num="S/N";
+  o.endereco=rua;o.numero=num;o.complemento=comp;
+  return o;
+}
+function normalizaLinha(l,map,tipoLimpo){
+  const g=k=>map[k]==null?"":String(l[map[k]]==null?"":l[map[k]]).replace(/\s+\n/g,"\n").trim();
+  const o={razao:g("razao"),fantasia:g("fantasia"),doc:dig(g("doc")),ie:g("ie"),cep:dig(g("cep")),endereco:g("endereco"),numero:g("numero"),complemento:g("complemento"),bairro:g("bairro"),
+    cidade:g("cidade"),uf:g("uf").toUpperCase().slice(0,2),tel:fmtTel(g("tel")),celular:fmtTel(g("celular")),email:g("email"),obs:g("obs"),id_externo:g("id_externo")};
+  if(o.cep.length!==8)o.cep=o.cep.length===7?"0"+o.cep:o.cep;
+  if(o.doc&&o.doc.length!==11&&o.doc.length!==14){ if(o.doc.length===13)o.doc="0"+o.doc; else if(o.doc.length===10)o.doc="0"+o.doc; }
+  if(o.fantasia&&chave(o.fantasia)===chave(o.razao))o.fantasia="";
+  limpaEndereco(o);
+  o._contato=g("contato");o._tipo=g("tipo");o._situacao=g("situacao");
+  return o;
+}
+const chaveNomeCidade=o=>chave(o.razao)+"|"+chave(o.cidade);
+
+/* ===================== leitura de planilhas ===================== */
+let xlsxP=null;
+function carregaXLSX(){
+  if(window.XLSX)return Promise.resolve(window.XLSX);
+  if(xlsxP)return xlsxP;
+  xlsxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";s.onload=()=>res(window.XLSX);s.onerror=()=>{xlsxP=null;rej(new Error("Não foi possível carregar o leitor de Excel. Verifique a internet."));};document.head.appendChild(s);});
+  return xlsxP;
+}
+async function lerArquivo(file){
+  const buf=await file.arrayBuffer();
+  if(/\.(xlsx|xls)$/i.test(file.name)){
+    const X=await carregaXLSX();const wb=X.read(buf,{type:"array"});
+    // planilhas com várias abas (ex.: "Parâmetros" + os dados): usa a aba com mais linhas preenchidas
+    let melhor=null;
+    for(const nome of wb.SheetNames){
+      const l=X.utils.sheet_to_json(wb.Sheets[nome],{header:1,raw:false,defval:""}).map(r=>r.map(c=>String(c==null?"":c))).filter(r=>r.some(c=>c.trim()!==""));
+      if(!melhor||l.length>melhor.length)melhor=l;
+    }
+    return melhor||[];
+  }
+  return lerCSV(decodifica(buf));
+}
+
+/* ===================== estado e dados ===================== */
+let supa=null;
+const S={uid:null,email:"",empresa:null,clientes:[],veiculos:[],servicos:[],carregouErro:""};
+async function pagina(tabela){
+  const out=[];
+  for(let de=0;;de+=1000){
+    const{data,error}=await supa.from(tabela).select("*").order("id").range(de,de+999);
+    if(error)throw error;out.push(...(data||[]));if(!data||data.length<1000)break;
+  }
+  return out;
+}
+async function carregar(){
+  const[e,c,v,s]=await Promise.all([supa.from("of_empresas").select("*").limit(1),pagina("of_clientes"),pagina("of_veiculos"),pagina("of_servicos")]);
+  if(e.error)throw e.error;
+  S.empresa=(e.data&&e.data[0])||{};S.clientes=c;S.veiculos=v;S.servicos=s;S.carregouErro="";
+}
+const cliPorId=id=>S.clientes.find(c=>c.id===id);
+const veicDe=id=>S.veiculos.filter(v=>v.cliente_id===id);
+function erroBanco(e){
+  const m=String((e&&e.message)||e||"");
+  if(/of_clientes_doc_uk|duplicate key/i.test(m))return "Já existe um cliente com este CNPJ/CPF.";
+  if(/relation .* does not exist|could not find the table|schema cache/i.test(m))return "As tabelas da oficina ainda não foram criadas no banco. Rode o arquivo supabase-oficina-base.sql no SQL Editor do Supabase.";
+  if(/JWT|not authenticated|permission denied|row-level security|violates not-null/i.test(m))return "Sua sessão expirou ou este e-mail não tem acesso. Entre de novo.";
+  if(/network|failed to fetch/i.test(m))return "Sem conexão com a internet. Tente de novo.";
+  return "Não foi possível salvar. Tente de novo.";
+}
+const TIPOS_CLI={consumidor:"Consumidor",parceiro:"Parceiro",frota:"Frota"};
+const TIPOS_VEIC=[["carro","Carro de passeio","leve"],["utilitario","Utilitário / pickup","leve"],["moto","Moto","leve"],["caminhao","Caminhão","pesada"],["onibus","Ônibus","pesada"],["trator","Trator / máquina agrícola","pesada"],["maquina","Máquina / equipamento","pesada"],["outro","Outro","leve"]];
+const nomeTipoVeic=k=>(TIPOS_VEIC.find(t=>t[0]===k)||[k,k])[1];
+const fmtPlaca=s=>{const p=String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");return /^[A-Z]{3}\d{4}$/.test(p)?p.slice(0,3)+"-"+p.slice(3):p;};
+const brl=n=>n==null||n===""?"—":"R$ "+money(n);
+const hojeISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+const diasDesde=iso=>Math.floor((Date.now()-new Date(iso).getTime())/86400000);
+const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+
+/* ===================== autenticação ===================== */
+let modoAuth="entrar";   // entrar | nova
+let falhasLogin=0,bloqAte=0;
+const show=id=>["v-load","v-auth","v-app"].forEach(v=>{$("#"+v).hidden=(v!==id);});
+function aviso(txt,tipo){const m=$("#a-msg");if(!txt){m.hidden=true;return;}m.className="msg "+(tipo||"err");m.textContent=txt;m.hidden=false;}
+function traduz(e){
+  const m=String((e&&e.message)||e||"");
+  if(/invalid login/i.test(m))return "E-mail ou senha incorretos.";
+  if(/password should be at least|weak/i.test(m))return "A senha precisa ter pelo menos 8 caracteres.";
+  if(/rate limit|too many/i.test(m))return "Muitas tentativas. Espere alguns minutos e tente de novo.";
+  if(/email not confirmed/i.test(m))return "Este e-mail ainda não foi confirmado.";
+  if(/invalid email|unable to validate email/i.test(m))return "Confira o e-mail digitado.";
+  if(/network|failed to fetch/i.test(m))return "Sem conexão com a internet. Tente de novo.";
+  return "Não foi possível concluir. Tente de novo.";
+}
+function telaAuth(m){
+  modoAuth=m;aviso("");
+  const nova=m==="nova";
+  $("#a-title").textContent=nova?"Nova senha":"Entrar";
+  $("#a-sub").textContent=nova?"Escolha uma senha nova (mínimo de 8 caracteres).":"Acesso restrito à Radiadores Banheza.";
+  $("#f-email").hidden=nova;
+  $("#b-go").textContent=nova?"Salvar senha":"Entrar";
+  $("#b-forgot").hidden=nova;
+  $("#i-senha").autocomplete=nova?"new-password":"current-password";
+  $("#i-senha").placeholder=nova?"Nova senha":"Sua senha";
+  show("v-auth");
+}
+async function abrirApp(user){
+  show("v-load");
+  const{data:ac,error:e1}=await supa.from("of_acesso").select("empresa_id").eq("user_id",user.id).maybeSingle();
+  if(e1||!ac){
+    await supa.auth.signOut();telaAuth("entrar");
+    aviso(e1&&/relation .* does not exist|schema cache/i.test(e1.message||"")?"O banco da oficina ainda não foi preparado. Rode o arquivo supabase-oficina-base.sql no Supabase.":"Este e-mail não tem acesso ao Banheza Oficina.");return;
+  }
+  S.uid=user.id;S.email=user.email||"";
+  try{await carregar();}catch(e){S.carregouErro=erroBanco(e);S.empresa=S.empresa||{};}
+  show("v-app");
+  if(!location.hash||location.hash==="#")location.hash="#/inicio";
+  rota();
+}
+async function enviarAuth(ev){
+  ev.preventDefault();aviso("");
+  const email=$("#i-email").value.trim(),senha=$("#i-senha").value;
+  const btn=$("#b-go"),rot=btn.textContent;
+  try{
+    if(Date.now()<bloqAte)return aviso("Aguarde "+Math.ceil((bloqAte-Date.now())/1000)+" segundos para tentar de novo.");
+    if(modoAuth!=="nova"&&!/^\S+@\S+\.\S+$/.test(email))return aviso("Digite um e-mail válido.");
+    if(!senha)return aviso("Digite a senha.");
+    if(modoAuth==="nova"&&senha.length<8)return aviso("A senha precisa ter pelo menos 8 caracteres.");
+    btn.disabled=true;btn.textContent="Aguarde…";
+    if(modoAuth==="nova"){
+      const{error}=await supa.auth.updateUser({password:senha});if(error)throw error;
+      const{data}=await supa.auth.getUser();history.replaceState(null,"",location.pathname);
+      return abrirApp(data.user);
+    }
+    const{data,error}=await supa.auth.signInWithPassword({email,password:senha});
+    if(error){falhasLogin++;if(falhasLogin>=5){bloqAte=Date.now()+30000;falhasLogin=0;}throw error;}
+    falhasLogin=0;
+    return abrirApp(data.user);
+  }catch(e){aviso(traduz(e));}
+  finally{btn.disabled=false;if(btn.textContent==="Aguarde…")btn.textContent=rot;}
+}
+async function esqueci(){
+  aviso("");
+  const email=$("#i-email").value.trim();
+  if(!/^\S+@\S+\.\S+$/.test(email))return aviso("Digite o seu e-mail acima e toque em Esqueci a senha de novo.");
+  try{
+    const{error}=await supa.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+    if(error)throw error;
+    aviso("Se esse e-mail tiver acesso, enviamos um link para criar uma senha nova.","ok");
+  }catch(e){aviso(traduz(e));}
+}
+
+/* ===================== roteador ===================== */
+const NAV_MOB=[["inicio","house","Início"],["clientes","users","Clientes"],["veiculos","car-front","Veículos"],["servicos","wrench","Serviços"],["mais","ellipsis","Mais"]];
+const NAV_SIDE=[["inicio","house","Início"],["clientes","users","Clientes"],["veiculos","car-front","Veículos e máquinas"],["servicos","wrench","Serviços e preços"],["-"],
+  ["!os","clipboard-list","Ordens de serviço"],["!estoque","package","Estoque"],["!vendas","shopping-cart","Vendas"],["!financeiro","wallet","Financeiro"],["!relatorios","chart-column","Relatórios"],["-"],
+  ["importar","file-spreadsheet","Importar planilha"],["empresa","building-2","Minha empresa"],["backup","download","Backup"]];
+function desenhaNav(atual){
+  const grupoMob={inicio:"inicio",clientes:"clientes",veiculos:"veiculos",servicos:"servicos"}[atual]||"mais";
+  $("#nav").innerHTML=NAV_MOB.map(([k,i,t])=>`<a href="#/${k}" class="${k===grupoMob?"on":""}">${IC(i)}<span>${t}</span></a>`).join("");
+  $("#sidenav").innerHTML=NAV_SIDE.map(([k,i,t])=>k==="-"?'<div class="sep"></div>':k[0]==="!"?`<a class="soon" aria-disabled="true">${IC(i)}<span>${t}</span><em>Em breve</em></a>`:`<a href="#/${k}" class="${k===atual?"on":""}">${IC(i)}<span>${t}</span></a>`).join("");
+  $("#who-nome").textContent=S.email||"";
+}
+function rota(){
+  if(!S.uid)return;
+  const [r,a]=(location.hash.replace(/^#\/?/,"")||"inicio").split("/");
+  const v=$("#view");window.scrollTo(0,0);
+  desenhaNav(r);
+  const mapa={inicio:telaInicio,clientes:()=>a?telaCliente(v,a):telaClientes(v),veiculos:telaVeiculos,servicos:telaServicos,importar:telaImportar,empresa:telaEmpresa,backup:telaBackup,mais:telaMais};
+  (mapa[r]||telaInicio)(v);
+}
+window.addEventListener("hashchange",rota);
+async function sair(){await supa.auth.signOut();S.uid=null;S.email="";S.empresa=null;S.clientes=[];S.veiculos=[];S.servicos=[];IMP=null;telaAuth("entrar");}
+const nomeEmpresa=()=>(S.empresa&&S.empresa.nome)||"Radiadores Banheza";
+
+/* ===================== início ===================== */
+function telaInicio(v){
+  const e=S.empresa||{};
+  const ult=lsGet("of_backup");const dias=ult?diasDesde(ult):null;
+  const precisaBackup=S.clientes.length>0&&(dias==null||dias>30);
+  const empOk=!!(e.nome&&(e.cnpj||e.telefone||e.whatsapp));
+  const servOk=S.servicos.some(s=>s.preco_leve!=null||s.preco_pesada!=null);
+  const passos=[
+    ["#/empresa",empOk,"Dados da empresa","Nome, CNPJ, telefone e termo de garantia que vão nos documentos."],
+    ["#/servicos",servOk,"Serviços e preços","Cadastre o que a oficina faz, com o preço da linha leve e da linha pesada."],
+    ["#/clientes",S.clientes.length>0,"Clientes","Cadastre à mão ou importe uma planilha."],
+    ["#/backup",!!ult,"Primeiro backup","Baixe uma cópia dos seus dados. O ideal é repetir uma vez por mês."]
+  ];
+  const feitos=passos.filter(p=>p[1]).length;
+  v.innerHTML=`<div class="ph"><div><p class="eyebrow">Início</p><h1>${esc(nomeEmpresa())}</h1></div></div>
+    ${S.carregouErro?`<div class="msg err">${esc(S.carregouErro)}</div>`:""}
+    ${precisaBackup?`<div class="msg warn row between"><span>${dias==null?"Você ainda não fez nenhum backup dos seus dados.":"O último backup foi há "+dias+" dias."}</span><a class="btn sec sm" href="#/backup">Fazer backup</a></div>`:""}
+    <div class="kpis4">
+      <div class="kpi"><b>${S.clientes.length}</b><span>Clientes</span></div>
+      <div class="kpi"><b>${S.veiculos.length}</b><span>Veículos e máquinas</span></div>
+      <div class="kpi"><b>${S.veiculos.filter(x=>x.linha==="leve").length} · ${S.veiculos.filter(x=>x.linha==="pesada").length}</b><span>Linha leve · pesada</span></div>
+      <div class="kpi"><b>${S.servicos.filter(s=>s.ativo).length}</b><span>Serviços cadastrados</span></div>
+    </div>
+    <div class="dash">
+      <div class="card"><h2>Primeiros passos ${feitos===passos.length?"· tudo pronto":"· "+feitos+" de "+passos.length}</h2>
+        <ul class="passos">${passos.map(([h,ok,t,d])=>`<li class="${ok?"feito":""}"><a href="${h}" style="display:contents;color:inherit;text-decoration:none"><span class="ck">${ok?IC("check","sm"):""}</span><div class="grow"><div class="t">${esc(t)}</div><div class="d">${esc(d)}</div></div>${IC("chevron-right","sm")}</a></li>`).join("")}</ul>
+      </div>
+      <div class="card"><h2>O que vem a seguir</h2>
+        <ul class="futuro">
+          <li>${IC("clipboard-list","sm")}<span><b>Ordens de serviço:</b> entrada do radiador com fotos, orçamento aprovado por WhatsApp e andamento até a entrega.</span></li>
+          <li>${IC("package","sm")}<span><b>Estoque e balcão:</b> peças, produtos prontos, compras e vendas.</span></li>
+          <li>${IC("wallet","sm")}<span><b>Financeiro e relatórios:</b> contas a pagar e receber, caixa do dia e resultado por linha.</span></li>
+          <li>${IC("file-text","sm")}<span><b>Nota fiscal:</b> emitida pelo Bling, por último.</span></li>
+        </ul>
+      </div>
+    </div>`;
+}
+function telaMais(v){
+  v.innerHTML=`<p class="eyebrow">Mais</p><h1>Mais opções</h1><p class="lead">${esc(S.email)}</p>
+    <div class="list">
+      <a class="item" href="#/importar"><span class="avatar">${IC("file-spreadsheet")}</span><div class="grow"><div class="t">Importar planilha</div><div class="d">Traga clientes do Bling ou de qualquer sistema</div></div>${IC("chevron-right","sm")}</a>
+      <a class="item" href="#/empresa"><span class="avatar">${IC("building-2")}</span><div class="grow"><div class="t">Minha empresa</div><div class="d">Dados, garantia e documentos</div></div>${IC("chevron-right","sm")}</a>
+      <a class="item" href="#/backup"><span class="avatar">${IC("download")}</span><div class="grow"><div class="t">Backup</div><div class="d">Baixe uma cópia dos seus dados</div></div>${IC("chevron-right","sm")}</a>
+    </div>
+    <div style="margin-top:20px"><button class="btn sec block" id="sair">Sair</button></div>`;
+  v.querySelector("#sair").onclick=sair;
+}
+
+/* ===================== clientes ===================== */
+let FILTRO={q:"",tipo:""};
+function telaClientes(v){
+  const cont=t=>S.clientes.filter(c=>c.ativo&&(!t||c.tipo===t)).length;
+  v.innerHTML=`<div class="ph"><div><p class="eyebrow">Cadastro</p><h1>Clientes</h1></div><div class="actbar"><a class="btn sec" href="#/importar">${IC("file-spreadsheet","sm")} Importar</a><a class="btn primary" href="#/clientes/novo">${IC("plus","sm")} Novo cliente</a></div></div>
+    <div class="search">${IC("search")}<input id="q" type="search" placeholder="Buscar nome, CNPJ/CPF, telefone, cidade ou placa" value="${esc(FILTRO.q)}" aria-label="Buscar clientes"></div>
+    <div class="chips" id="chips"><button class="chip ${FILTRO.tipo===""?"on":""}" data-t="">Todos (${cont("")})</button>${Object.entries(TIPOS_CLI).map(([k,n])=>`<button class="chip ${FILTRO.tipo===k?"on":""}" data-t="${k}">${n} (${cont(k)})</button>`).join("")}</div>
+    <p class="lead" id="cont" style="margin-bottom:10px"></p><div id="lista"></div>`;
+  const desenha=()=>{
+    const q=semAcento(FILTRO.q).trim();
+    const lista=S.clientes.filter(c=>c.ativo).filter(c=>!FILTRO.tipo||c.tipo===FILTRO.tipo).filter(c=>{
+      if(!q)return true;
+      const t=semAcento([c.razao,c.fantasia,c.cidade,c.bairro,c.contato,veicDe(c.id).map(x=>x.placa+" "+x.modelo+" "+x.marca).join(" ")].join(" "));
+      const td=dig(c.doc),tt=dig(c.tel)+" "+dig(c.celular);
+      return q.split(/\s+/).every(w=>t.includes(w)||(dig(w).length>=3&&(td.includes(dig(w))||tt.includes(dig(w)))));
+    }).sort((a,b)=>nomeCli(a).localeCompare(nomeCli(b),"pt-BR"));
+    v.querySelector("#cont").textContent=lista.length+(lista.length===1?" cliente":" clientes");
+    const mostra=lista.slice(0,300);
+    if(!lista.length){
+      v.querySelector("#lista").innerHTML=`<div class="empty"><p>${S.clientes.length?"Nenhum cliente encontrado. Tente outra busca.":"Você ainda não tem clientes. Cadastre o primeiro ou importe uma planilha."}</p>${S.clientes.length?"":`<div class="actbar" style="justify-content:center"><a class="btn primary" href="#/clientes/novo">Novo cliente</a><a class="btn sec" href="#/importar">Importar planilha</a></div>`}</div>`;
+      return;
+    }
+    const tb=c=>`<span class="badge ${c.tipo==="consumidor"?"":"azul"}">${esc(TIPOS_CLI[c.tipo]||c.tipo)}</span>`;
+    const mob=`<div class="list only-mob">${mostra.map(c=>`<a class="item" href="#/clientes/${esc(c.id)}"><span class="avatar">${esc(iniciais(c))}</span><div class="grow"><div class="t">${esc(nomeCli(c))}</div><div class="d">${esc([c.cidade&&(c.cidade+(c.uf?"/"+c.uf:"")),fmtTel(c.celular||c.tel)].filter(Boolean).join(" · ")||"Sem endereço")}</div></div>${tb(c)}${IC("chevron-right","sm")}</a>`).join("")}</div>`;
+    const desk=`<div class="tblwrap only-desk"><table class="tbl-click"><thead><tr><th>Cliente</th><th>Tipo</th><th>Contato</th><th>Telefone</th><th>Cidade</th><th>Veículos</th></tr></thead><tbody>${mostra.map(c=>`<tr data-cli="${esc(c.id)}"><td><b>${esc(nomeCli(c))}</b>${c.fantasia&&c.razao&&c.fantasia!==c.razao?`<div style="color:var(--n-500);font-size:12px">${esc(c.razao)}</div>`:""}</td><td>${tb(c)}</td><td>${esc(c.contato)}</td><td style="white-space:nowrap">${esc(fmtTel(c.celular||c.tel))}</td><td>${esc([c.cidade,c.uf].filter(Boolean).join("/"))}</td><td>${veicDe(c.id).length||"—"}</td></tr>`).join("")}</tbody></table></div>`;
+    v.querySelector("#lista").innerHTML=mob+desk+(lista.length>300?`<p class="lead" style="margin-top:10px">Mostrando 300 de ${lista.length}. Use a busca para achar os demais.</p>`:"");
+    v.querySelectorAll("#lista tr[data-cli]").forEach(tr=>tr.onclick=()=>{location.hash="#/clientes/"+tr.dataset.cli;});
+  };
+  v.querySelector("#q").oninput=e=>{FILTRO.q=e.target.value;desenha();};
+  v.querySelectorAll("#chips .chip").forEach(b=>b.onclick=()=>{FILTRO.tipo=b.dataset.t;v.querySelectorAll("#chips .chip").forEach(x=>x.classList.toggle("on",x===b));desenha();});
+  desenha();
+}
+
+/* CEP -> endereço (ViaCEP). ids: prefixo_cep, prefixo_endereco, prefixo_bairro, prefixo_cidade, prefixo_uf, prefixo_numero */
+function ligaCep(root,p){
+  const cep=root.querySelector("#"+p+"_cep"),cm=root.querySelector("#"+p+"_cepmsg");
+  cep.oninput=async()=>{
+    const d=dig(cep.value);if(d.length>5)cep.value=d.slice(0,5)+"-"+d.slice(5,8);
+    if(d.length!==8){cm.textContent="Digite o CEP para preencher o endereço.";return;}
+    cm.textContent="Buscando…";
+    try{
+      const r=await fetch("https://viacep.com.br/ws/"+d+"/json/");const j=await r.json();
+      if(j.erro){cm.textContent="CEP não encontrado. Preencha o endereço à mão.";return;}
+      const set=(k,val)=>{const e=root.querySelector("#"+p+"_"+k);if(e&&!e.value.trim()&&val)e.value=val;};
+      set("endereco",j.logradouro);set("bairro",j.bairro);set("cidade",j.localidade);set("uf",j.uf);
+      cm.textContent="Endereço preenchido. Confira e informe o número.";root.querySelector("#"+p+"_numero").focus();
+    }catch(e){cm.textContent="Não foi possível buscar o CEP agora. Preencha o endereço à mão.";}
+  };
+}
+const cardEndereco=(p,o)=>`<div class="f"><label for="${p}_cep">CEP</label><input id="${p}_cep" inputmode="numeric" maxlength="9" value="${esc(fmtCep(o.cep))}" placeholder="00000-000"><span class="hint" id="${p}_cepmsg">Digite o CEP para preencher o endereço.</span></div>
+  <div class="f"><label for="${p}_endereco">Rua / avenida</label><input id="${p}_endereco" value="${esc(o.endereco)}"></div>
+  <div class="grid2"><div class="f"><label for="${p}_numero">Número</label><input id="${p}_numero" value="${esc(o.numero)}"></div><div class="f"><label for="${p}_complemento">Complemento</label><input id="${p}_complemento" value="${esc(o.complemento)}"></div></div>
+  <div class="grid2"><div class="f"><label for="${p}_bairro">Bairro</label><input id="${p}_bairro" value="${esc(o.bairro)}"></div><div class="grid2 keep"><div class="f"><label for="${p}_cidade">Cidade</label><input id="${p}_cidade" value="${esc(o.cidade)}"></div><div class="f"><label for="${p}_uf">UF</label><input id="${p}_uf" maxlength="2" value="${esc(o.uf)}"></div></div></div>`;
+
+function telaCliente(v,id){
+  const novo=id==="novo";
+  const c=novo?{id:null,tipo:"consumidor",razao:"",fantasia:"",doc:"",ie:"",cep:"",endereco:"",numero:"",complemento:"",bairro:"",cidade:"",uf:"",tel:"",celular:"",email:"",contato:"",obs:"",origem:"manual",ativo:true}:cliPorId(id);
+  if(!c){v.innerHTML=`<div class="empty"><p>Cliente não encontrado.</p><a class="btn sec" href="#/clientes">Voltar</a></div>`;return;}
+  const campo=(k,rot,extra)=>`<div class="f"><label for="c_${k}">${rot}</label><input id="c_${k}" value="${esc(c[k]==null?"":c[k])}" ${extra||""}></div>`;
+  const veics=()=>veicDe(c.id).sort((a,b)=>String(a.placa).localeCompare(String(b.placa)));
+  const desenhaVeics=()=>{
+    const el=v.querySelector("#veics");if(!el)return;
+    el.innerHTML=veics().length?`<div class="list" style="border:0;border-radius:0">${veics().map(x=>`<div class="item" data-vei="${esc(x.id)}"><span class="avatar">${IC(x.linha==="pesada"?"truck":"car-front")}</span><div class="grow"><div class="t">${esc([x.marca,x.modelo].filter(Boolean).join(" ")||nomeTipoVeic(x.tipo))}${x.ano?" · "+esc(x.ano):""}</div><div class="d">${esc(fmtPlaca(x.placa)||"Sem placa")} · ${esc(nomeTipoVeic(x.tipo))}</div></div><span class="badge ${x.linha==="pesada"?"warn":"azul"}">Linha ${x.linha}</span>${IC("chevron-right","sm")}</div>`).join("")}</div>`:`<p style="margin:0">Nenhum veículo ou máquina cadastrado para este cliente.</p>`;
+    el.querySelectorAll("[data-vei]").forEach(e=>e.onclick=()=>formVeiculo(S.veiculos.find(x=>x.id===e.dataset.vei),c.id,desenhaVeics));
+  };
+  v.innerHTML=`<div class="ph"><div class="row"><a class="iconbtn" href="#/clientes" aria-label="Voltar">${IC("arrow-left")}</a><div><p class="eyebrow" style="margin:0 0 4px">Cliente</p><h1>${novo?"Novo cliente":esc(nomeCli(c))}</h1></div></div>
+      <div class="actbar"><button class="btn primary" id="salvar2" type="button">Salvar cliente</button></div></div>
+    <div id="msg"></div>
+    <div class="formgrid">
+    <div class="card"><h2>Dados do cliente</h2>
+      <div class="f"><label for="c_tipo">Tipo de cliente</label><select id="c_tipo">${Object.entries(TIPOS_CLI).map(([k,n])=>`<option value="${k}" ${c.tipo===k?"selected":""}>${n}</option>`).join("")}</select><span class="hint">Consumidor: pessoa física. Parceiro: loja ou mecânica que traz serviço. Frota: transportadora ou empresa com vários veículos.</span></div>
+      <div class="f"><label for="c_razao">Nome ou razão social</label><input id="c_razao" value="${esc(c.razao)}" autocomplete="off"></div>
+      ${campo("fantasia","Nome fantasia")}
+      <div class="grid2">${campo("doc","CPF ou CNPJ",'inputmode="numeric"')}${campo("ie","Inscrição estadual")}</div>
+    </div>
+    <div class="card"><h2>Contato</h2>
+      ${campo("contato","Nome da pessoa de contato")}
+      <div class="grid2">${campo("celular","Celular / WhatsApp",'inputmode="tel"')}${campo("tel","Telefone",'inputmode="tel"')}</div>
+      ${campo("email","E-mail",'type="email"')}
+      <div class="actbar">${hrefTel(c.celular||c.tel)?`<a class="btn sec sm" href="${hrefTel(c.celular||c.tel)}">${IC("phone","sm")} Ligar</a>`:""}${hrefWpp(c.celular||c.tel)?`<a class="btn sec sm" target="_blank" rel="noopener" href="${hrefWpp(c.celular||c.tel)}">${IC("message-circle","sm")} WhatsApp</a>`:""}</div>
+    </div>
+    <div class="card"><h2>Endereço</h2>${cardEndereco("c",c)}</div>
+    <div class="card"><h2>Observações</h2><div class="f" style="margin:0"><textarea id="c_obs" placeholder="Combinados, preferências, cuidados com este cliente…">${esc(c.obs)}</textarea></div></div>
+    <div class="card span2"><div class="sec-h" style="margin-top:0"><h2 style="margin:0">Veículos e máquinas</h2>${novo?"":`<button class="btn sec sm" id="addv" type="button">${IC("plus","sm")} Adicionar veículo</button>`}</div>
+      ${novo?`<p style="margin:0">Salve o cliente para cadastrar os veículos e máquinas dele.</p>`:`<div id="veics"></div>`}</div>
+    </div>
+    <div class="actbar" style="margin-top:16px"><button class="btn primary" id="salvar">Salvar cliente</button>${novo?"":'<button class="btn danger" id="excluir">Excluir</button>'}<a class="btn sec" href="#/clientes">Cancelar</a></div>`;
+  if(!novo){desenhaVeics();v.querySelector("#addv").onclick=()=>formVeiculo(null,c.id,desenhaVeics);}
+  v.querySelector("#salvar2").onclick=()=>v.querySelector("#salvar").click();
+  ligaCep(v,"c");
+  v.querySelector("#salvar").onclick=async()=>{
+    const g=k=>v.querySelector("#c_"+k).value.trim();
+    const msg=t=>{v.querySelector("#msg").innerHTML=`<div class="msg err">${esc(t)}</div>`;window.scrollTo(0,0);};
+    if(!g("razao"))return msg("Digite o nome ou a razão social do cliente.");
+    const doc=dig(g("doc"));
+    if(doc&&doc.length!==11&&doc.length!==14)return msg("O CNPJ tem 14 números e o CPF tem 11. Confira o que foi digitado.");
+    const dup=doc&&S.clientes.find(x=>x.doc===doc&&x.id!==c.id);
+    if(dup)return msg("Já existe um cliente com este CNPJ/CPF: "+nomeCli(dup)+".");
+    const obj={tipo:v.querySelector("#c_tipo").value,razao:g("razao"),fantasia:g("fantasia"),doc,ie:g("ie"),cep:dig(g("cep")),endereco:g("endereco"),numero:g("numero"),complemento:g("complemento"),bairro:g("bairro"),cidade:g("cidade"),uf:g("uf").toUpperCase(),
+      tel:g("tel"),celular:g("celular"),email:g("email"),contato:g("contato"),obs:v.querySelector("#c_obs").value.trim(),atualizado_em:new Date().toISOString()};
+    const b=v.querySelector("#salvar");b.disabled=true;b.textContent="Salvando…";
+    try{
+      const q=novo?supa.from("of_clientes").insert({...obj,origem:"manual"}).select().single():supa.from("of_clientes").update(obj).eq("id",c.id).select().single();
+      const{data,error}=await q;if(error)throw error;
+      if(novo){S.clientes.push(data);toast("Cliente salvo. Agora você pode cadastrar os veículos.");location.hash="#/clientes/"+data.id;}
+      else{Object.assign(c,data);toast("Cliente salvo.");location.hash="#/clientes";}
+    }catch(e){msg(erroBanco(e));b.disabled=false;b.textContent="Salvar cliente";}
+  };
+  const ex=v.querySelector("#excluir");
+  ex&&(ex.onclick=()=>confirma("Excluir cliente?","Os veículos e máquinas deste cliente também serão apagados. Isso não pode ser desfeito.","Excluir",async()=>{
+    const{error}=await supa.from("of_clientes").delete().eq("id",c.id);
+    if(error)return toast(erroBanco(error));
+    S.clientes=S.clientes.filter(x=>x.id!==c.id);S.veiculos=S.veiculos.filter(x=>x.cliente_id!==c.id);
+    toast("Cliente excluído.");location.hash="#/clientes";
+  }));
+}
+
+/* ===================== veículos e máquinas ===================== */
+let FV={q:"",linha:""};
+function telaVeiculos(v){
+  v.innerHTML=`<div class="ph"><div><p class="eyebrow">Cadastro</p><h1>Veículos e máquinas</h1></div><div class="actbar"><button class="btn primary" id="novo">${IC("plus","sm")} Novo veículo</button></div></div>
+    <div class="search">${IC("search")}<input id="q" type="search" placeholder="Buscar placa, marca, modelo ou cliente" value="${esc(FV.q)}" aria-label="Buscar veículos"></div>
+    <div class="chips" id="chips">${[["","Todos"],["leve","Linha leve"],["pesada","Linha pesada"]].map(([k,n])=>`<button class="chip ${FV.linha===k?"on":""}" data-l="${k}">${n}</button>`).join("")}</div>
+    <p class="lead" id="cont" style="margin-bottom:10px"></p><div id="lista"></div>`;
+  const desenha=()=>{
+    const q=semAcento(FV.q).trim();
+    const lista=S.veiculos.filter(x=>x.ativo).filter(x=>!FV.linha||x.linha===FV.linha).filter(x=>{
+      if(!q)return true;
+      const c=cliPorId(x.cliente_id);
+      const t=semAcento([x.placa,x.marca,x.modelo,x.ano,x.cor,nomeTipoVeic(x.tipo),c?nomeCli(c):""].join(" "));
+      return q.split(/\s+/).every(w=>t.includes(w));
+    }).sort((a,b)=>String(a.placa||"~").localeCompare(String(b.placa||"~")));
+    v.querySelector("#cont").textContent=lista.length+(lista.length===1?" veículo":" veículos");
+    if(!lista.length){
+      v.querySelector("#lista").innerHTML=`<div class="empty"><p>${S.veiculos.length?"Nenhum veículo encontrado. Tente outra busca.":S.clientes.length?"Você ainda não cadastrou veículos ou máquinas.":"Cadastre primeiro um cliente para depois cadastrar os veículos dele."}</p></div>`;return;
+    }
+    const mostra=lista.slice(0,300);
+    const nome=x=>[x.marca,x.modelo].filter(Boolean).join(" ")||nomeTipoVeic(x.tipo);
+    const mob=`<div class="list only-mob">${mostra.map(x=>{const c=cliPorId(x.cliente_id);return `<div class="item" data-vei="${esc(x.id)}"><span class="avatar">${IC(x.linha==="pesada"?"truck":"car-front")}</span><div class="grow"><div class="t">${esc(nome(x))}${x.ano?" · "+esc(x.ano):""}</div><div class="d">${esc(fmtPlaca(x.placa)||"Sem placa")} · ${esc(c?nomeCli(c):"")}</div></div><span class="badge ${x.linha==="pesada"?"warn":"azul"}">${x.linha==="pesada"?"Pesada":"Leve"}</span></div>`;}).join("")}</div>`;
+    const desk=`<div class="tblwrap only-desk"><table class="tbl-click"><thead><tr><th>Placa</th><th>Veículo ou máquina</th><th>Tipo</th><th>Linha</th><th>Cliente</th></tr></thead><tbody>${mostra.map(x=>{const c=cliPorId(x.cliente_id);return `<tr data-vei="${esc(x.id)}"><td><b>${esc(fmtPlaca(x.placa)||"—")}</b></td><td>${esc(nome(x))}${x.ano?" · "+esc(x.ano):""}${x.cor?`<div style="color:var(--n-500);font-size:12px">${esc(x.cor)}</div>`:""}</td><td>${esc(nomeTipoVeic(x.tipo))}</td><td><span class="badge ${x.linha==="pesada"?"warn":"azul"}">${x.linha==="pesada"?"Pesada":"Leve"}</span></td><td>${c?`<a href="#/clientes/${esc(c.id)}" onclick="event.stopPropagation()">${esc(nomeCli(c))}</a>`:""}</td></tr>`;}).join("")}</tbody></table></div>`;
+    v.querySelector("#lista").innerHTML=mob+desk+(lista.length>300?`<p class="lead" style="margin-top:10px">Mostrando 300 de ${lista.length}. Use a busca para achar os demais.</p>`:"");
+    v.querySelectorAll("#lista [data-vei]").forEach(e=>e.onclick=()=>formVeiculo(S.veiculos.find(x=>x.id===e.dataset.vei),null,desenha));
+  };
+  v.querySelector("#q").oninput=e=>{FV.q=e.target.value;desenha();};
+  v.querySelectorAll("#chips .chip").forEach(b=>b.onclick=()=>{FV.linha=b.dataset.l;v.querySelectorAll("#chips .chip").forEach(x=>x.classList.toggle("on",x===b));desenha();});
+  v.querySelector("#novo").onclick=()=>{
+    if(!S.clientes.length)return toast("Cadastre primeiro um cliente.");
+    formVeiculo(null,null,desenha);
+  };
+  desenha();
+}
+function formVeiculo(x,cliId,depois){
+  let clienteId=x?x.cliente_id:cliId;
+  let linhaTocada=!!x;
+  const o=x||{linha:"leve",tipo:"carro",placa:"",marca:"",modelo:"",ano:"",cor:"",obs:""};
+  const pick=!clienteId;
+  sheet(`<h2>${x?"Editar veículo ou máquina":"Novo veículo ou máquina"}</h2>
+    ${pick?`<div class="f"><label for="vc">Cliente</label><input id="vc" placeholder="Digite o nome para buscar" autocomplete="off"><div class="pickbox" id="vcl" hidden></div></div>`:`<p style="margin:0 0 12px">Cliente: <b>${esc(cliPorId(clienteId)?nomeCli(cliPorId(clienteId)):"")}</b></p>`}
+    <div class="grid2"><div class="f"><label for="vt">Tipo</label><select id="vt">${TIPOS_VEIC.map(([k,n])=>`<option value="${k}" ${o.tipo===k?"selected":""}>${n}</option>`).join("")}</select></div>
+      <div class="f"><label for="vl">Linha</label><select id="vl"><option value="leve" ${o.linha==="leve"?"selected":""}>Linha leve</option><option value="pesada" ${o.linha==="pesada"?"selected":""}>Linha pesada</option></select></div></div>
+    <div class="grid2"><div class="f"><label for="vp">Placa</label><input id="vp" value="${esc(fmtPlaca(o.placa))}" maxlength="8" autocapitalize="characters" placeholder="ABC-1D23"></div><div class="f"><label for="va">Ano</label><input id="va" inputmode="numeric" maxlength="4" value="${esc(o.ano)}"></div></div>
+    <div class="grid2"><div class="f"><label for="vm">Marca</label><input id="vm" value="${esc(o.marca)}" placeholder="Ex.: Volvo"></div><div class="f"><label for="vd">Modelo</label><input id="vd" value="${esc(o.modelo)}" placeholder="Ex.: FH 460"></div></div>
+    <div class="f"><label for="vk">Cor</label><input id="vk" value="${esc(o.cor)}"></div>
+    <div class="f"><label for="vo">Observações</label><textarea id="vo">${esc(o.obs)}</textarea></div>
+    <div id="vm2"></div>
+    <div class="actbar"><button class="btn primary" id="vs">Salvar</button>${x?'<button class="btn danger" id="vx">Excluir</button>':""}<button class="btn sec" id="vcn">Cancelar</button></div>`,d=>{
+    const msg=t=>{d.querySelector("#vm2").innerHTML=`<div class="msg err">${esc(t)}</div>`;};
+    d.querySelector("#vcn").onclick=closeSheet;
+    d.querySelector("#vl").onchange=()=>{linhaTocada=true;};
+    d.querySelector("#vt").onchange=e=>{if(!linhaTocada){const t=TIPOS_VEIC.find(z=>z[0]===e.target.value);if(t)d.querySelector("#vl").value=t[2];}};
+    d.querySelector("#vp").oninput=e=>{e.target.value=e.target.value.toUpperCase();};
+    if(pick){
+      const inp=d.querySelector("#vc"),box=d.querySelector("#vcl");
+      const lista=()=>{
+        const q=semAcento(inp.value).trim();
+        const l=S.clientes.filter(c=>c.ativo&&(!q||q.split(/\s+/).every(w=>semAcento(nomeCli(c)+" "+c.razao+" "+c.cidade).includes(w)))).sort((a,b)=>nomeCli(a).localeCompare(nomeCli(b),"pt-BR")).slice(0,40);
+        box.hidden=!l.length;box.innerHTML=l.map(c=>`<button type="button" data-c="${esc(c.id)}">${esc(nomeCli(c))}<small>${esc([c.cidade,fmtDoc(c.doc)].filter(Boolean).join(" · "))}</small></button>`).join("");
+        box.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{clienteId=b.dataset.c;inp.value=nomeCli(cliPorId(clienteId));box.hidden=true;});
+      };
+      inp.oninput=()=>{clienteId=null;lista();};inp.onfocus=lista;
+    }
+    d.querySelector("#vs").onclick=async()=>{
+      if(!clienteId)return msg("Escolha o cliente na lista.");
+      const g=id=>d.querySelector(id).value.trim();
+      const ano=g("#va");if(ano&&!/^\d{4}$/.test(ano))return msg("O ano deve ter 4 números. Exemplo: 2018.");
+      const obj={cliente_id:clienteId,tipo:g("#vt"),linha:g("#vl"),placa:g("#vp").toUpperCase().replace(/[^A-Z0-9]/g,""),marca:g("#vm"),modelo:g("#vd"),ano,cor:g("#vk"),obs:g("#vo")};
+      if(!obj.placa&&!obj.modelo&&!obj.marca)return msg("Informe pelo menos a placa, a marca ou o modelo.");
+      const dup=obj.placa&&S.veiculos.find(z=>z.placa===obj.placa&&z.id!==(x&&x.id));
+      if(dup)return msg("Já existe um veículo com esta placa"+(cliPorId(dup.cliente_id)?" (cliente "+nomeCli(cliPorId(dup.cliente_id))+")":"")+".");
+      const b=d.querySelector("#vs");b.disabled=true;b.textContent="Salvando…";
+      const q=x?supa.from("of_veiculos").update(obj).eq("id",x.id).select().single():supa.from("of_veiculos").insert(obj).select().single();
+      const{data,error}=await q;
+      if(error){msg(erroBanco(error));b.disabled=false;b.textContent="Salvar";return;}
+      if(x)Object.assign(x,data);else S.veiculos.push(data);
+      closeSheet();toast("Veículo salvo.");depois&&depois();
+    };
+    x&&(d.querySelector("#vx").onclick=()=>confirma("Excluir veículo?","Isso não pode ser desfeito.","Excluir",async()=>{
+      const{error}=await supa.from("of_veiculos").delete().eq("id",x.id);
+      if(error)return toast(erroBanco(error));
+      S.veiculos=S.veiculos.filter(z=>z.id!==x.id);toast("Veículo excluído.");depois&&depois();
+    }));
+  });
+}
+
+/* ===================== serviços e preços ===================== */
+const SERV_COMUNS=[["Teste de vazamento (pressurização)","Diagnóstico"],["Limpeza e desentupimento da colmeia","Limpeza"],["Limpeza química","Limpeza"],["Reparo de vazamento (solda)","Reparo"],["Troca de colmeia","Reparo"],["Troca de tanque","Reparo"],["Recuperação completa do radiador","Reparo"],["Troca de tampa e válvula","Peças"],["Troca de mangueiras","Peças"],["Revisão do sistema de arrefecimento","Revisão"],["Pintura do radiador","Acabamento"]];
+const fmtDur=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?(h+"h"+(r?" "+String(r).padStart(2,"0")+"min":"")):m+" min";};
+let FS={q:""};
+function telaServicos(v){
+  v.innerHTML=`<div class="ph"><div><p class="eyebrow">Cadastro</p><h1>Serviços e preços</h1></div><div class="actbar"><button class="btn sec" id="comuns">${IC("list-plus","sm")} Serviços comuns</button><button class="btn primary" id="novo">${IC("plus","sm")} Novo serviço</button></div></div>
+    <p class="lead">O preço de cada serviço pode ser diferente na linha leve (carros, utilitários e motos) e na linha pesada (caminhões, ônibus e máquinas). Na ordem de serviço, o app usa o preço da linha do veículo.</p>
+    <div class="search">${IC("search")}<input id="q" type="search" placeholder="Buscar serviço ou categoria" value="${esc(FS.q)}" aria-label="Buscar serviços"></div>
+    <div id="lista"></div>`;
+  const desenha=()=>{
+    const q=semAcento(FS.q).trim();
+    const lista=S.servicos.filter(s=>!q||q.split(/\s+/).every(w=>semAcento(s.nome+" "+s.categoria).includes(w))).sort((a,b)=>(a.categoria||"~").localeCompare(b.categoria||"~","pt-BR")||a.nome.localeCompare(b.nome,"pt-BR"));
+    if(!lista.length){v.querySelector("#lista").innerHTML=`<div class="empty"><p>${S.servicos.length?"Nenhum serviço encontrado.":"Nenhum serviço cadastrado. Crie o primeiro ou use a lista de serviços comuns de radiador como ponto de partida."}</p></div>`;return;}
+    const mob=`<div class="list only-mob">${lista.map(s=>`<div class="item" data-s="${esc(s.id)}"><span class="avatar">${IC("wrench")}</span><div class="grow"><div class="t">${esc(s.nome)}${s.ativo?"":" (inativo)"}</div><div class="d">Leve ${esc(brl(s.preco_leve))} · Pesada ${esc(brl(s.preco_pesada))}</div></div>${IC("chevron-right","sm")}</div>`).join("")}</div>`;
+    const desk=`<div class="tblwrap only-desk"><table class="tbl-click"><thead><tr><th>Serviço</th><th>Categoria</th><th>Linha leve</th><th>Linha pesada</th><th>Tempo</th><th>Garantia</th><th></th></tr></thead><tbody>${lista.map(s=>`<tr data-s="${esc(s.id)}"><td><b>${esc(s.nome)}</b></td><td>${esc(s.categoria)}</td><td style="white-space:nowrap">${esc(brl(s.preco_leve))}</td><td style="white-space:nowrap">${esc(brl(s.preco_pesada))}</td><td>${s.tempo_min?esc(fmtDur(s.tempo_min)):"—"}</td><td>${s.garantia_dias!=null?s.garantia_dias+" dias":"padrão"}</td><td>${s.ativo?"":'<span class="badge">Inativo</span>'}</td></tr>`).join("")}</tbody></table></div>`;
+    v.querySelector("#lista").innerHTML=mob+desk;
+    v.querySelectorAll("#lista [data-s]").forEach(e=>e.onclick=()=>formServico(S.servicos.find(s=>s.id===e.dataset.s),desenha));
+  };
+  v.querySelector("#q").oninput=e=>{FS.q=e.target.value;desenha();};
+  v.querySelector("#novo").onclick=()=>formServico(null,desenha);
+  v.querySelector("#comuns").onclick=()=>{
+    const faltam=SERV_COMUNS.filter(([n])=>!S.servicos.some(s=>chave(s.nome)===chave(n)));
+    if(!faltam.length)return toast("Você já tem todos os serviços da lista.");
+    sheet(`<h2>Adicionar serviços comuns?</h2><p>Vamos criar ${faltam.length} serviços típicos de oficina de radiador, ainda sem preço. Depois você toca em cada um para colocar o valor da linha leve e da linha pesada.</p><div class="actbar"><button class="btn primary" id="cs2">Adicionar</button><button class="btn sec" id="cn2">Cancelar</button></div>`,d=>{
+      d.querySelector("#cn2").onclick=closeSheet;
+      d.querySelector("#cs2").onclick=async()=>{
+        const{data,error}=await supa.from("of_servicos").insert(faltam.map(([nome,categoria])=>({nome,categoria}))).select();
+        closeSheet();
+        if(error)return toast(erroBanco(error));
+        S.servicos.push(...data);toast(data.length+" serviços adicionados.");desenha();
+      };
+    });
+  };
+  desenha();
+}
+function formServico(s,depois){
+  const o=s||{nome:"",categoria:"",preco_leve:null,preco_pesada:null,tempo_min:null,garantia_dias:null,descricao:"",ativo:true};
+  const mv=n=>n==null?"":String(n).replace(".",",");
+  sheet(`<h2>${s?"Editar serviço":"Novo serviço"}</h2>
+    <div class="f"><label for="sn">Nome do serviço</label><input id="sn" value="${esc(o.nome)}" placeholder="Ex.: Troca de colmeia"></div>
+    <div class="f"><label for="sc">Categoria</label><input id="sc" list="sclist" value="${esc(o.categoria)}" placeholder="Ex.: Reparo"><datalist id="sclist">${[...new Set(SERV_COMUNS.map(z=>z[1]).concat(S.servicos.map(z=>z.categoria).filter(Boolean)))].map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div>
+    <div class="grid2"><div class="f"><label for="spl">Preço na linha leve (R$)</label><input id="spl" inputmode="decimal" value="${esc(mv(o.preco_leve))}" placeholder="Ex.: 180,00"></div><div class="f"><label for="spp">Preço na linha pesada (R$)</label><input id="spp" inputmode="decimal" value="${esc(mv(o.preco_pesada))}" placeholder="Ex.: 450,00"></div></div>
+    <p style="margin:-4px 0 12px;font-size:12px;color:var(--n-500)">Deixe em branco o preço da linha em que você não faz este serviço.</p>
+    <div class="grid2"><div class="f"><label for="st">Tempo estimado (minutos)</label><input id="st" inputmode="numeric" value="${o.tempo_min==null?"":esc(o.tempo_min)}"></div><div class="f"><label for="sg">Garantia (dias)</label><input id="sg" inputmode="numeric" value="${o.garantia_dias==null?"":esc(o.garantia_dias)}" placeholder="Padrão: ${esc((S.empresa&&S.empresa.garantia_dias)||90)}"></div></div>
+    <div class="f"><label for="sd">Descrição</label><textarea id="sd" placeholder="O que está incluído neste serviço">${esc(o.descricao)}</textarea></div>
+    <label class="chk"><input type="checkbox" id="sa" ${o.ativo?"checked":""}> Serviço ativo (aparece nas ordens de serviço)</label>
+    <div id="sm"></div>
+    <div class="actbar" style="margin-top:8px"><button class="btn primary" id="ss">Salvar</button>${s?'<button class="btn danger" id="sx">Excluir</button>':""}<button class="btn sec" id="scn">Cancelar</button></div>`,d=>{
+    const msg=t=>{d.querySelector("#sm").innerHTML=`<div class="msg err">${esc(t)}</div>`;};
+    d.querySelector("#scn").onclick=closeSheet;
+    d.querySelector("#ss").onclick=async()=>{
+      const g=id=>d.querySelector(id).value.trim();
+      if(!g("#sn"))return msg("Digite o nome do serviço.");
+      const pl=parseMoney(g("#spl")),pp=parseMoney(g("#spp"));
+      if(Number.isNaN(pl)||Number.isNaN(pp))return msg("Confira os preços: use apenas números, como 180,00.");
+      const ni=k=>{const t=g(k);return t===""?null:Math.max(0,parseInt(t,10)||0);};
+      const obj={nome:g("#sn"),categoria:g("#sc"),preco_leve:pl,preco_pesada:pp,tempo_min:ni("#st"),garantia_dias:ni("#sg"),descricao:g("#sd"),ativo:d.querySelector("#sa").checked};
+      const b=d.querySelector("#ss");b.disabled=true;b.textContent="Salvando…";
+      const q=s?supa.from("of_servicos").update(obj).eq("id",s.id).select().single():supa.from("of_servicos").insert(obj).select().single();
+      const{data,error}=await q;
+      if(error){msg(erroBanco(error));b.disabled=false;b.textContent="Salvar";return;}
+      if(s)Object.assign(s,data);else S.servicos.push(data);
+      closeSheet();toast("Serviço salvo.");depois&&depois();
+    };
+    s&&(d.querySelector("#sx").onclick=()=>confirma("Excluir serviço?","Isso não pode ser desfeito. Se preferir apenas esconder, desmarque \"Serviço ativo\".","Excluir",async()=>{
+      const{error}=await supa.from("of_servicos").delete().eq("id",s.id);
+      if(error)return toast(erroBanco(error));
+      S.servicos=S.servicos.filter(z=>z.id!==s.id);toast("Serviço excluído.");depois&&depois();
+    }));
+  });
+}
+
+/* ===================== minha empresa ===================== */
+function telaEmpresa(v){
+  const e=S.empresa||{};
+  const campo=(k,rot,extra)=>`<div class="f"><label for="e_${k}">${rot}</label><input id="e_${k}" value="${esc(e[k]==null?"":e[k])}" ${extra||""}></div>`;
+  v.innerHTML=`<div class="ph"><div><p class="eyebrow">Configurações</p><h1>Minha empresa</h1></div><div class="actbar"><button class="btn primary" id="salvar2" type="button">Salvar</button></div></div>
+    <p class="lead">Esses dados aparecem no cabeçalho das ordens de serviço, orçamentos e recibos.</p>
+    <div id="msg"></div>
+    <div class="formgrid">
+    <div class="card"><h2>Identificação</h2>
+      ${campo("nome","Nome da oficina")}${campo("razao_social","Razão social")}
+      <div class="grid2">${campo("cnpj","CNPJ",'inputmode="numeric"')}${campo("ie","Inscrição estadual")}</div>
+    </div>
+    <div class="card"><h2>Contato</h2>
+      <div class="grid2">${campo("telefone","Telefone",'inputmode="tel"')}${campo("whatsapp","WhatsApp",'inputmode="tel"')}</div>
+      ${campo("email","E-mail",'type="email"')}
+    </div>
+    <div class="card"><h2>Endereço</h2>${cardEndereco("e",e)}</div>
+    <div class="card"><h2>Garantia e documentos</h2>
+      <div class="f"><label for="e_garantia_dias">Garantia padrão (dias)</label><input id="e_garantia_dias" inputmode="numeric" value="${esc(e.garantia_dias==null?90:e.garantia_dias)}"></div>
+      <div class="f"><label for="e_termo_garantia">Termo de garantia</label><textarea id="e_termo_garantia" placeholder="Ex.: A garantia cobre defeitos do serviço executado e não cobre mau uso, superaquecimento do motor, uso de aditivo inadequado ou violação do lacre.">${esc(e.termo_garantia)}</textarea></div>
+      <div class="f"><label for="e_rodape">Rodapé dos documentos</label><textarea id="e_rodape" placeholder="Ex.: Obrigado pela preferência! Horário: seg a sex, 8h às 18h.">${esc(e.rodape)}</textarea></div>
+    </div>
+    </div>
+    <div class="actbar" style="margin-top:16px"><button class="btn primary" id="salvar">Salvar</button></div>`;
+  ligaCep(v,"e");
+  v.querySelector("#salvar2").onclick=()=>v.querySelector("#salvar").click();
+  v.querySelector("#salvar").onclick=async()=>{
+    const g=k=>v.querySelector("#e_"+k).value.trim();
+    const msg=t=>{v.querySelector("#msg").innerHTML=`<div class="msg err">${esc(t)}</div>`;window.scrollTo(0,0);};
+    if(!g("nome"))return msg("Digite o nome da oficina.");
+    const cnpj=dig(g("cnpj"));if(cnpj&&cnpj.length!==14&&cnpj.length!==11)return msg("O CNPJ tem 14 números. Confira o que foi digitado.");
+    const gd=parseInt(g("garantia_dias"),10);if(!isFinite(gd)||gd<0)return msg("Informe a garantia padrão em dias. Exemplo: 90.");
+    if(!S.empresa||!S.empresa.id)return msg("Não foi possível carregar os dados da empresa. Recarregue a página.");
+    const obj={nome:g("nome"),razao_social:g("razao_social"),cnpj,ie:g("ie"),telefone:g("telefone"),whatsapp:g("whatsapp"),email:g("email"),cep:dig(g("cep")),endereco:g("endereco"),numero:g("numero"),complemento:g("complemento"),bairro:g("bairro"),cidade:g("cidade"),uf:g("uf").toUpperCase(),garantia_dias:gd,termo_garantia:v.querySelector("#e_termo_garantia").value.trim(),rodape:v.querySelector("#e_rodape").value.trim()};
+    const b=v.querySelector("#salvar");b.disabled=true;b.textContent="Salvando…";
+    const{data,error}=await supa.from("of_empresas").update(obj).eq("id",S.empresa.id).select().single();
+    b.disabled=false;b.textContent="Salvar";
+    if(error)return msg(erroBanco(error));
+    S.empresa=data;toast("Dados da empresa salvos.");
+  };
+}
+
+/* ===================== backup ===================== */
+function telaBackup(v){
+  const ult=lsGet("of_backup");
+  v.innerHTML=`<div class="ph"><div><p class="eyebrow">Segurança</p><h1>Backup</h1></div></div>
+    <div class="dash">
+      <div class="card"><h2>Baixar uma cópia dos seus dados</h2>
+        <p>O plano gratuito do banco de dados não faz backup automático. Por isso, baixe uma cópia <b>uma vez por mês</b> e guarde o arquivo no seu computador e em um pen drive ou no Google Drive.</p>
+        <p>O arquivo é uma planilha do Excel com uma aba para clientes, uma para veículos, uma para serviços e uma para os dados da empresa.</p>
+        <div id="bm"></div>
+        <button class="btn primary" id="bk">${IC("download","sm")} Baixar backup (.xlsx)</button>
+        <p style="margin-top:14px">${ult?"Último backup neste computador: <b>"+esc(fmtData(ult))+"</b> (há "+diasDesde(ult)+" dias).":"Você ainda não baixou nenhum backup neste computador."}</p>
+      </div>
+      <div class="card"><h2>O que entra no backup</h2>
+        <ul class="futuro"><li>${IC("users","sm")}<span><b>${S.clientes.length}</b> clientes</span></li><li>${IC("car-front","sm")}<span><b>${S.veiculos.length}</b> veículos e máquinas</span></li><li>${IC("wrench","sm")}<span><b>${S.servicos.length}</b> serviços</span></li><li>${IC("building-2","sm")}<span>Dados da empresa</span></li></ul>
+        <p style="margin-top:12px">As ordens de serviço, o estoque e o financeiro entram no backup assim que essas partes do app forem criadas.</p>
+      </div>
+    </div>`;
+  v.querySelector("#bk").onclick=async()=>{
+    const b=v.querySelector("#bk"),m=v.querySelector("#bm");b.disabled=true;m.innerHTML="";
+    try{
+      await carregar();
+      const X=await carregaXLSX();
+      const wb=X.utils.book_new();
+      const cn=id=>{const c=cliPorId(id);return c?nomeCli(c):"";};
+      const add=(nome,linhas)=>X.utils.book_append_sheet(wb,X.utils.json_to_sheet(linhas.length?linhas:[{}]),nome);
+      add("Clientes",S.clientes.map(c=>({Tipo:TIPOS_CLI[c.tipo]||c.tipo,"Nome / Razão social":c.razao,Fantasia:c.fantasia,"CPF/CNPJ":c.doc,IE:c.ie,Contato:c.contato,Celular:c.celular,Telefone:c.tel,"E-mail":c.email,CEP:c.cep,Endereço:c.endereco,Número:c.numero,Complemento:c.complemento,Bairro:c.bairro,Cidade:c.cidade,UF:c.uf,Observações:c.obs,Origem:c.origem,Ativo:c.ativo?"sim":"não","Criado em":c.criado_em})));
+      add("Veículos",S.veiculos.map(x=>({Cliente:cn(x.cliente_id),Placa:fmtPlaca(x.placa),Tipo:nomeTipoVeic(x.tipo),Linha:x.linha,Marca:x.marca,Modelo:x.modelo,Ano:x.ano,Cor:x.cor,Observações:x.obs,"Criado em":x.criado_em})));
+      add("Serviços",S.servicos.map(s=>({Serviço:s.nome,Categoria:s.categoria,"Preço linha leve":s.preco_leve,"Preço linha pesada":s.preco_pesada,"Tempo (min)":s.tempo_min,"Garantia (dias)":s.garantia_dias,Descrição:s.descricao,Ativo:s.ativo?"sim":"não"})));
+      const e=S.empresa||{};
+      add("Empresa",[{Nome:e.nome,"Razão social":e.razao_social,CNPJ:e.cnpj,IE:e.ie,Telefone:e.telefone,WhatsApp:e.whatsapp,"E-mail":e.email,CEP:e.cep,Endereço:e.endereco,Número:e.numero,Complemento:e.complemento,Bairro:e.bairro,Cidade:e.cidade,UF:e.uf,"Garantia padrão (dias)":e.garantia_dias,"Termo de garantia":e.termo_garantia,Rodapé:e.rodape}]);
+      X.writeFile(wb,"oficina-backup-"+hojeISO()+".xlsx");
+      lsSet("of_backup",new Date().toISOString());
+      m.innerHTML='<div class="msg ok">Backup baixado. Guarde o arquivo em um lugar seguro.</div>';
+      setTimeout(()=>{if(location.hash==="#/backup")telaBackup(v);},1800);
+    }catch(e){m.innerHTML=`<div class="msg err">${esc(e&&e.message&&!/supabase|postgres|JWT/i.test(e.message)?e.message:erroBanco(e))}</div>`;b.disabled=false;}
+  };
+}
+
+/* ===================== importação de planilha de clientes ===================== */
+const CAMPOS=[
+  {k:"razao",t:"Nome ou razão social",req:1,syn:["nome","razao social","razao","empresa","nome da empresa","cliente","nome do cliente"]},
+  {k:"fantasia",t:"Nome fantasia",syn:["fantasia","nome fantasia"]},
+  {k:"doc",t:"CPF ou CNPJ",syn:["cnpj / cpf","cnpj/cpf","cnpj","cpf","cpf/cnpj","cpf / cnpj","documento","cnpj cpf"]},
+  {k:"ie",t:"Inscrição estadual",syn:["ie / rg","ie","inscricao estadual"]},
+  {k:"cep",t:"CEP",syn:["cep"]},
+  {k:"endereco",t:"Endereço (rua)",syn:["endereco","logradouro","rua"]},
+  {k:"numero",t:"Número",syn:["numero","nro","num"]},
+  {k:"complemento",t:"Complemento",syn:["complemento","compl"]},
+  {k:"bairro",t:"Bairro",syn:["bairro"]},
+  {k:"cidade",t:"Cidade",syn:["cidade","municipio"]},
+  {k:"uf",t:"UF",syn:["uf","estado"]},
+  {k:"tel",t:"Telefone",syn:["fone","telefone","tel","telefone fixo"]},
+  {k:"celular",t:"Celular / WhatsApp",syn:["celular","whatsapp","movel","cel"]},
+  {k:"email",t:"E-mail",syn:["e-mail","email"]},
+  {k:"contato",t:"Nome da pessoa de contato",syn:["contatos","contato","comprador","responsavel","nome do contato"]},
+  {k:"obs",t:"Observações",syn:["observacoes","observacao","obs"]},
+  {k:"tipo",t:"Tipo de contato (cliente / fornecedor)",filtro:1,syn:["tipo contato","tipo de contato","tipo"]},
+  {k:"situacao",t:"Situação (ativo / inativo)",filtro:1,syn:["situacao","status"]},
+  {k:"id_externo",t:"Código no sistema de origem",syn:["id","codigo","cod"]}
+];
+let IMP=null;
+
+function telaImportar(v){
+  if(!IMP||IMP.fim)IMP={passo:1,fim:false};
+  const passos=()=>`<div class="steps">${[1,2,3,4].map(n=>`<i class="${n<=IMP.passo?"on":""}"></i>`).join("")}</div>`;
+  const cab=()=>`<div class="row between"><div><p class="eyebrow">Importar planilha</p><h1>${["","Escolher o arquivo","Conferir as colunas","Conferir os clientes","Importando"][IMP.passo]}</h1></div></div>${passos()}`;
+
+  if(IMP.passo===1){
+    v.innerHTML=cab()+`<p class="lead">Traga os seus clientes de qualquer sistema. Aceitamos arquivos <b>CSV</b> e <b>Excel</b> (.xlsx). No Bling: Cadastros → Contatos → Exportar.</p>
+      <div id="msg"></div>
+      <label class="btn primary block" for="arq" style="height:56px">${IC("upload")} Escolher arquivo</label>
+      <input type="file" id="arq" accept=".csv,.txt,.xlsx,.xls,text/csv" hidden>
+      <p class="lead" style="margin-top:16px">Antes de gravar, você confere tudo. Quem já está cadastrado (mesmo CPF/CNPJ) não é duplicado.</p>`;
+    v.querySelector("#arq").onchange=async e=>{
+      const f=e.target.files[0];if(!f)return;
+      if(f.size>8*1024*1024)return v.querySelector("#msg").innerHTML='<div class="msg err">Arquivo muito grande (máximo de 8 MB).</div>';
+      try{
+        const linhas=await lerArquivo(f);
+        if(linhas.length<2)return v.querySelector("#msg").innerHTML='<div class="msg err">A planilha está vazia ou só tem o cabeçalho.</div>';
+        const cabecalho=linhas[0].map(x=>String(x||"").trim());
+        const{map,salvo}=adivinhar(cabecalho);
+        IMP={passo:2,fim:false,nome:f.name,cab:cabecalho,linhas:linhas.slice(1),map,salvo,
+             bling:cabecalho.map(chaveCab).includes("tipo contato")&&cabecalho.map(chaveCab).includes("cliente desde"),
+             tipoCli:"consumidor",tipos:null,soAtivos:true};
+        telaImportar(v);
+      }catch(err){v.querySelector("#msg").innerHTML=`<div class="msg err">${esc(err.message||"Não foi possível ler o arquivo.")}</div>`;}
+    };
+    return;
+  }
+
+  if(IMP.passo===2){
+    const col=(k)=>IMP.map[k]==null?[]:IMP.linhas.map(l=>String(l[IMP.map[k]]||"").trim());
+    const contar=a=>{const m=new Map();a.forEach(x=>m.set(x,(m.get(x)||0)+1));return[...m.entries()].sort((p,q)=>q[1]-p[1]);};
+    const tipos=contar(col("tipo").map(x=>x||"(sem tipo)")),sits=contar(col("situacao").filter(Boolean));
+    if(IMP.tipos==null)IMP.tipos=new Set(tipos.map(t=>t[0]).filter(n=>!/fornec/i.test(n)));
+    const opcoesCol=`<option value="">— não usar —</option>`+IMP.cab.map((h,i)=>`<option value="${i}">${esc(h||"(coluna "+(i+1)+")")}</option>`).join("");
+    v.innerHTML=cab()+`<p class="lead">Arquivo: <b>${esc(IMP.nome)}</b> · ${IMP.linhas.length} linha(s).${IMP.bling?" Planilha do Bling reconhecida.":""}${IMP.salvo?" Usando as colunas que você escolheu da última vez.":""}</p>
+      <div id="msg"></div>
+      <div class="card"><h2>Cadastrar como</h2>
+        <div class="f"><label for="tcli">Tipo de cliente</label><select id="tcli">${Object.entries(TIPOS_CLI).map(([k,n])=>`<option value="${k}" ${IMP.tipoCli===k?"selected":""}>${n}</option>`).join("")}</select><span class="hint">Todos os clientes desta planilha entram com este tipo. Você pode mudar um por um depois.</span></div>
+      </div>
+      <div class="card"><h2>Quem entra na importação</h2>
+        ${IMP.map.tipo!=null?`<p>Tipo de contato</p>${tipos.map(([n,q])=>`<label class="chk"><input type="checkbox" data-tipo="${esc(n)}" ${IMP.tipos.has(n)?"checked":""}> ${esc(n)} <span class="badge">${q}</span></label>`).join("")}`:""}
+        ${IMP.map.situacao!=null&&sits.length?`<label class="chk"><input type="checkbox" id="soat" ${IMP.soAtivos?"checked":""}> Somente cadastros ativos</label>`:""}
+        ${IMP.map.tipo==null&&IMP.map.situacao==null?`<p>Todas as linhas serão conferidas na próxima etapa.</p>`:""}
+      </div>
+      <div class="card"><h2>Colunas da planilha</h2><p>Confira se cada informação está ligada à coluna certa.</p>
+        ${CAMPOS.map(f=>`<div class="maprow"><div class="lab">${esc(f.t)}${f.req?" *":""}</div><div class="f"><select data-campo="${f.k}" aria-label="${esc(f.t)}">${opcoesCol}</select></div></div>`).join("")}
+      </div>
+      <div class="actbar"><button class="btn primary" id="seg">Conferir clientes</button><button class="btn sec" id="vol">Escolher outro arquivo</button></div>`;
+    v.querySelectorAll("select[data-campo]").forEach(s=>{s.value=IMP.map[s.dataset.campo]==null?"":String(IMP.map[s.dataset.campo]);s.onchange=()=>{if(s.value==="")delete IMP.map[s.dataset.campo];else IMP.map[s.dataset.campo]=+s.value;IMP.tipos=null;IMP.salvo=false;};});
+    v.querySelector("#tcli").onchange=e=>{IMP.tipoCli=e.target.value;};
+    v.querySelectorAll("[data-tipo]").forEach(c=>c.onchange=()=>{c.checked?IMP.tipos.add(c.dataset.tipo):IMP.tipos.delete(c.dataset.tipo);});
+    v.querySelector("#soat")&&(v.querySelector("#soat").onchange=e=>{IMP.soAtivos=e.target.checked;});
+    v.querySelector("#vol").onclick=()=>{IMP=null;telaImportar(v);};
+    v.querySelector("#seg").onclick=()=>{
+      if(IMP.map.razao==null)return v.querySelector("#msg").innerHTML='<div class="msg err">Escolha a coluna do nome do cliente (razão social).</div>',window.scrollTo(0,0);
+      lsSet("of_map_"+IMP.cab.map(chaveCab).join("|"),JSON.stringify(IMP.map));
+      montaPrevia();IMP.passo=3;telaImportar(v);
+    };
+    return;
+  }
+
+  if(IMP.passo===3){
+    const P=IMP.previa,cont={novo:0,existe:0,repetido:0,erro:0};
+    P.forEach(r=>{cont[r.estado==="semnome"?"erro":r.estado]=(cont[r.estado==="semnome"?"erro":r.estado]||0)+1;});
+    const ROT={novo:["good","Novo"],existe:["","Já existe — completa os dados"],repetido:["warn","Repetido na planilha"],semnome:["crit","Sem nome"]};
+    const marc=()=>P.filter(r=>r.marcado).length;
+    v.innerHTML=cab()+`<p class="lead"><b>${P.length}</b> cliente(s) para conferir: ${cont.novo} novo(s), ${cont.existe} já cadastrado(s)${cont.repetido?`, ${cont.repetido} repetido(s)`:""}${cont.erro?`, ${cont.erro} sem nome`:""}. Desmarque o que não quiser importar.</p>
+      <div class="tblwrap" style="max-height:56vh"><table><thead><tr><th></th><th>Cliente</th><th>Cidade</th><th>Situação</th></tr></thead><tbody>
+      ${P.map((r,i)=>`<tr><td><input type="checkbox" data-r="${i}" style="width:20px;height:20px" ${r.marcado?"checked":""} ${r.estado==="semnome"||r.estado==="repetido"?"disabled":""} aria-label="Importar ${esc(r.o.razao)}"></td>
+        <td><b>${esc(r.o.fantasia||r.o.razao)}</b>${r.o.fantasia?`<div style="font-size:12px;color:var(--n-500)">${esc(r.o.razao)}</div>`:""}<div style="font-size:12px;color:var(--n-500)">${esc(fmtDoc(r.o.doc))}${r.o._contato?" · "+esc(r.o._contato):""}</div></td>
+        <td>${esc(r.o.cidade)}${r.o.uf?"/"+esc(r.o.uf):""}</td>
+        <td><span class="badge ${ROT[r.estado][0]}">${ROT[r.estado][1]}</span>${!r.o.cep&&!r.o.endereco&&r.estado!=="semnome"?' <span class="badge warn">sem endereço</span>':""}</td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="actbar" style="margin-top:16px"><button class="btn primary" id="go"></button><button class="btn sec" id="vol">Voltar</button></div>`;
+    const atual=()=>{const n=marc(),b=v.querySelector("#go");b.textContent=n?`Importar ${n} cliente${n>1?"s":""}`:"Nada para importar";b.disabled=!n;};
+    v.querySelectorAll("[data-r]").forEach(c=>c.onchange=()=>{P[+c.dataset.r].marcado=c.checked;atual();});
+    v.querySelector("#vol").onclick=()=>{IMP.passo=2;telaImportar(v);};
+    v.querySelector("#go").onclick=()=>{IMP.passo=4;telaImportar(v);executaImportacao(v);};
+    atual();return;
+  }
+
+  if(IMP.passo===4){
+    v.innerHTML=cab()+`<div class="card"><p id="stt">Preparando…</p><div class="progress"><i id="bar"></i></div></div><div id="res"></div>`;
+  }
+}
+
+function montaPrevia(){
+  const tipoSel=IMP.tipos;
+  const existentesDoc=new Map(S.clientes.filter(c=>c.doc).map(c=>[c.doc,c]));
+  const existentesNome=new Map(S.clientes.filter(c=>!c.doc).map(c=>[chaveNomeCidade(c),c]));
+  const vistos=new Set(),out=[];
+  for(const l of IMP.linhas){
+    const o=normalizaLinha(l,IMP.map);
+    if(IMP.map.tipo!=null&&!tipoSel.has(o._tipo||"(sem tipo)"))continue;
+    if(IMP.soAtivos&&IMP.map.situacao!=null&&o._situacao&&!/^ativ/i.test(o._situacao))continue;
+    let estado="novo",ex=null;
+    if(!o.razao)estado="semnome";
+    else{
+      const k=o.doc||chaveNomeCidade(o);
+      if(vistos.has(k))estado="repetido";
+      vistos.add(k);
+      if(estado==="novo"){ex=(o.doc&&existentesDoc.get(o.doc))||(!o.doc&&existentesNome.get(chaveNomeCidade(o)))||null;if(ex)estado="existe";}
+    }
+    out.push({o,estado,ex,marcado:estado==="novo"||estado==="existe"});
+  }
+  IMP.previa=out;
+}
+
+async function executaImportacao(v){
+  const stt=v.querySelector("#stt"),bar=v.querySelector("#bar"),res=v.querySelector("#res");
+  const set=(t,p)=>{stt.textContent=t;bar.style.width=Math.round(p*100)+"%";};
+  const sel=IMP.previa.filter(r=>r.marcado);
+  let falhas=0,novos=0,atualizados=0,motivo="";
+  const guardaMotivo=e=>{if(!motivo&&e)motivo=String(e.message||e).slice(0,240);};
+  try{
+    {const{error:e0}=await supa.from("of_clientes").select("id").range(0,0);if(e0)throw e0;}   // as tabelas existem?
+    const camposBase=["razao","fantasia","doc","ie","cep","endereco","numero","complemento","bairro","cidade","uf","tel","celular","email","obs","id_externo"];
+    const novosRows=sel.filter(r=>r.estado==="novo"),exist=sel.filter(r=>r.estado==="existe");
+    const total=Math.max(1,novosRows.length+exist.length);let feito=0;
+    const origem=IMP.bling?"bling":"planilha";
+    const montaRow=r=>{const x={};camposBase.forEach(k=>x[k]=r.o[k]||"");x.contato=r.o._contato||"";x.tipo=IMP.tipoCli;x.origem=origem;return x;};
+    // 1) clientes novos, em lotes
+    for(let i=0;i<novosRows.length;i+=100){
+      const lote=novosRows.slice(i,i+100);
+      const rows=lote.map(montaRow);
+      const{data,error}=await supa.from("of_clientes").insert(rows).select();
+      if(error){
+        // se algum lote falhar (ex.: CNPJ repetido), tenta um a um para não perder o resto
+        for(let j=0;j<rows.length;j++){
+          const{data:d1,error:e1}=await supa.from("of_clientes").insert(rows[j]).select().single();
+          if(e1){falhas++;guardaMotivo(e1);continue;}
+          S.clientes.push(d1);novos++;
+        }
+      }else{S.clientes.push(...data);novos+=data.length;}
+      feito+=lote.length;set(`Cadastrando clientes… ${feito} de ${total}`,feito/total*0.85);
+    }
+    set("Atualizando clientes que já existiam…",0.9);
+    // 2) já existentes: completa só os campos que estavam vazios
+    for(const r of exist){
+      const c=r.ex,upd={};
+      camposBase.forEach(k=>{if(!String(c[k]||"").trim()&&String(r.o[k]||"").trim())upd[k]=r.o[k];});
+      if(!String(c.contato||"").trim()&&r.o._contato)upd.contato=r.o._contato;
+      if(Object.keys(upd).length){
+        upd.atualizado_em=new Date().toISOString();
+        const{data,error}=await supa.from("of_clientes").update(upd).eq("id",c.id).select().single();
+        if(error){falhas++;guardaMotivo(error);continue;}Object.assign(c,data);atualizados++;
+      }
+      feito++;
+    }
+    set("Pronto.",1);
+    IMP.fim=true;
+    res.innerHTML=`<div class="msg ${falhas?"warn":"ok"}">${novos} cliente(s) novo(s), ${atualizados} atualizado(s).${falhas?` ${falhas} não puderam ser gravados.`:""}${motivo?`<br><small>Motivo: ${esc(motivo)}</small>`:""}</div>
+      <div class="actbar"><a class="btn primary" href="#/clientes">Ver clientes</a><button class="btn sec" id="outra">Importar outra planilha</button></div>`;
+    res.querySelector("#outra").onclick=()=>{IMP=null;telaImportar(v);};
+  }catch(e){
+    set("Não foi possível terminar.",0);
+    res.innerHTML=`<div class="msg err">${esc(erroBanco(e))} O que já foi gravado antes do erro continua salvo; você pode importar de novo — quem já existe não duplica.</div><div class="actbar"><button class="btn sec" id="vol3">Voltar</button></div>`;
+    res.querySelector("#vol3").onclick=()=>{IMP.passo=3;telaImportar(v);};
+  }
+}
+
+/* ===================== início do aplicativo ===================== */
+async function iniciar(){
+  if(!window.supabase){telaAuth("entrar");return aviso("Não foi possível carregar o aplicativo. Verifique a internet e recarregue a página.");}
+  supa=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  $("#a-form").addEventListener("submit",enviarAuth);
+  $("#b-forgot").onclick=esqueci;
+  $("#b-sair").onclick=sair;
+  supa.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY")telaAuth("nova");});
+  // veio do link "esqueci a senha": mostra a tela de senha nova em vez de abrir o app
+  if(/type=recovery/.test(location.hash+location.search)){telaAuth("nova");return;}
+  const{data}=await supa.auth.getSession();
+  if(data&&data.session)abrirApp(data.session.user);else telaAuth("entrar");
+}
+if(!window.__OFICINA_TESTE)iniciar();
+</script>
+</body>
+</html>

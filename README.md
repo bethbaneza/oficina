@@ -1,0 +1,10 @@
+# Banheza Oficina
+
+Sistema de gestão da **Radiadores Banheza** (linha leve e linha pesada).
+
+- Página única (`index.html`), sem build; Supabase (Auth + RLS) e GitHub Pages.
+- Tabelas `of_*` no mesmo projeto Supabase do Assist/Rota; acesso por lista de e-mails liberados.
+- Etapa 1: clientes, veículos/máquinas, serviços e preços por linha, importação de planilha, backup.
+- Próximas etapas: ordens de serviço e orçamentos, estoque e vendas, financeiro e relatórios, NF-e via Bling.
+
+Instalação: veja [SETUP-OFICINA.md](SETUP-OFICINA.md).

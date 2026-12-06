@@ -1,0 +1,50 @@
+# Banheza Oficina — como colocar no ar (passo a passo)
+
+App de gestão da **Radiadores Banheza**. Usa o mesmo projeto Supabase do Assist e do Rota
+(`cahfugahdvrdpymztyhz`), com tabelas próprias que começam com `of_`.
+
+## 1. Criar as tabelas (uma vez só)
+
+1. Abra o Supabase → **SQL Editor** → **New query**.
+2. Cole todo o conteúdo de `supabase-oficina-base.sql` e clique em **Run**.
+3. O resultado final deve mostrar **5 linhas com "ok"**.
+
+## 2. Liberar o seu e-mail (ANTES de criar o usuário)
+
+Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:
+
+```sql
+select of_liberar_email('SEU-EMAIL-DA-OFICINA@exemplo.com');
+```
+
+## 3. Criar o usuário de login
+
+1. Supabase → **Authentication → Users → Add user → Create new user**.
+2. Digite o mesmo e-mail do passo 2 e uma senha forte (mínimo 8 caracteres).
+3. Marque **Auto Confirm User**.
+
+Só e-mails liberados no passo 2 conseguem entrar. O app não tem tela de cadastro.
+
+## 4. Link de recuperação de senha
+
+Supabase → **Authentication → URL Configuration** → em **Redirect URLs**, adicione:
+`https://oficina.banheza.com.br`
+
+## 5. Endereço oficina.banheza.com.br
+
+1. No Wix (DNS do domínio): criar registro **CNAME**, nome `oficina`, valor `bethbaneza.github.io`.
+2. No GitHub: repositório `bethbaneza/oficina` → **Settings → Pages** → branch `main`, pasta `/ (root)`,
+   domínio personalizado `oficina.banheza.com.br` e marcar **Enforce HTTPS** quando liberar.
+
+## 6. Primeiro uso
+
+1. Entre com o e-mail e a senha.
+2. **Minha empresa**: telefone, CNPJ, endereço, prazo e termo de garantia.
+3. **Serviços e preços**: toque em "Serviços comuns" e preencha os preços (linha leve e linha pesada).
+4. **Importar planilha**: traga os clientes (CSV ou Excel; aceita a exportação de contatos do Bling).
+5. **Backup**: baixe a primeira cópia. O plano gratuito do Supabase não faz backup automático —
+   repita pelo menos uma vez por mês (o app lembra).
+
+## Desfazer tudo
+
+As instruções para remover as tabelas estão no cabeçalho de `supabase-oficina-base.sql`.
