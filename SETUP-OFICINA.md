@@ -39,6 +39,19 @@ Depois, no app:
   cancelada, reaberta ou excluída.
 - Todo movimento fica no histórico do produto e não pode ser apagado.
 
+### 1e. Criar as tabelas do financeiro (Etapa 4)
+
+Rode `supabase-oficina-financeiro.sql` (SQL Editor → New query → cole → Run), depois dos quatro anteriores.
+Devem aparecer **4 linhas "ok"**. No app:
+- **Financeiro**: o que entrou e saiu no mês, contas **a receber** (ordens entregues e vendas ainda não pagas),
+  contas **a pagar** (compras a prazo e despesas) e o **extrato** do mês. Toque em **Receber** ou **Pagar** para
+  dar baixa, informando a forma e a data. Dá para desfazer uma baixa.
+- **Nova despesa / Receita avulsa**: aluguel, luz, salário, imposto, venda de sucata. Para conta fixa, use
+  "Repetir por quantos meses".
+- **Relatórios**: faturamento, custo das peças, lucro bruto, resultado estimado, linha leve × pesada, serviços e
+  peças mais vendidos, melhores clientes, formas de pagamento e despesas por categoria, por período. Dá para
+  baixar em Excel.
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:

@@ -11,6 +11,8 @@ Sistema de gestão da **Radiadores Banheza** (linha leve e linha pesada).
   retorno, impressão A4 e etiqueta). Tabelas `of_os` e `of_os_itens` (`supabase-oficina-os.sql`).
 - Etapa 3: estoque com histórico de movimentos, fornecedores, compras (entrada de mercadoria e custo), vendas de
   balcão e baixa automática de peças nas ordens de serviço (`supabase-oficina-estoque.sql`).
-- Próximas etapas: fotos na entrada, financeiro e relatórios, NF-e via Bling.
+- Etapa 4: financeiro (a receber, a pagar, despesas, caixa do mês) e relatórios por período
+  (`supabase-oficina-financeiro.sql`).
+- Próximas etapas: fotos na entrada, NF-e via Bling.
 
 Instalação: veja [SETUP-OFICINA.md](SETUP-OFICINA.md).
