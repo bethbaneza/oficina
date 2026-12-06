@@ -154,6 +154,7 @@ create policy of_vendas_itens_all on of_vendas_itens for all to authenticated
 
 revoke all on of_fornecedores, of_estoque_mov, of_compras, of_compras_itens, of_vendas, of_vendas_itens from anon;
 grant select, insert, update, delete on of_fornecedores, of_compras, of_compras_itens, of_vendas, of_vendas_itens to authenticated;
+revoke all on of_estoque_mov from authenticated;              -- o Supabase libera tudo por padrão; aqui tiramos
 grant select, insert on of_estoque_mov to authenticated;      -- sem update/delete: o histórico de estoque não se apaga
 grant usage, select on sequence of_compra_numero_seq, of_venda_numero_seq to authenticated;
 
