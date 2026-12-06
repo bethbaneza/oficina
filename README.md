@@ -22,5 +22,7 @@ Sistema de gestão da **Radiadores Banheza** (linha leve e linha pesada).
   fornecedor e Minha empresa. As 10 últimas consultas ficam guardadas no aparelho por 7 dias.
 - Fotos dos produtos: miniaturas extraídas dos catálogos da Super Soldas em `fotos-produtos/<código>.jpg`
   (lista em `fotos-produtos/indice.json`); aparecem sozinhas nos produtos pelo código do fornecedor.
+- Documentos impressos (ordem de serviço/orçamento, recibo, consulta CNPJ e relatório) com a logo e as cores da
+  marca; o relatório tem o botão "Imprimir / PDF" (`assets/logo-radiadores.jpg`).
 
 Instalação: veja [SETUP-OFICINA.md](SETUP-OFICINA.md).
