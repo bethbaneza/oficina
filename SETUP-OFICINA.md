@@ -79,6 +79,16 @@ próprio Bling). Depois, faça uma vez só:
 7. **Primeiro teste:** abra uma ordem entregue → *Criar NFS-e* (ou *Criar NF-e*). Confira o rascunho dentro do Bling
    antes de emitir. O cliente precisa ter CPF/CNPJ, bairro, cidade e UF (para NF-e, também o endereço).
 
+### 1g. Fotos nas ordens de serviço (Etapa 6)
+
+Rode `supabase-oficina-fotos.sql` (SQL Editor → New query → cole → Run). Devem aparecer **4 linhas "ok"**.
+Isso cria a tabela das fotos e um espaço de armazenamento **privado** (`of-fotos`): só quem está logado vê as fotos.
+No app, em cada ordem de serviço há o cartão **Fotos**: **Tirar foto** (abre a câmera do celular) ou
+**Escolher da galeria**. Cada foto é reduzida antes de enviar (cerca de 200 a 400 KB), então cabem milhares no
+plano gratuito (1 GB). Toque numa foto para ampliar, mudar o momento (entrada, durante o serviço, entrega),
+escrever uma legenda ou excluir. Ao excluir a ordem, as fotos dela também são apagadas.
+As fotos **não entram no backup em Excel**; para uma cópia, baixe a pasta `of-fotos` pelo Supabase (Storage).
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:

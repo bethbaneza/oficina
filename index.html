@@ -132,6 +132,11 @@ button{font-family:inherit}
 .sec-h{display:flex;align-items:center;justify-content:space-between;margin:22px 0 10px}
 .sec-h h2{font-size:16px}
 .actbar{display:flex;gap:10px;flex-wrap:wrap}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.fotos .ft{position:relative;aspect-ratio:1;padding:0;border:1px solid var(--n-200,#d9dee6);border-radius:14px;overflow:hidden;background:var(--n-100,#f1f4f8);cursor:pointer}
+.fotos .ft img{width:100%;height:100%;object-fit:cover;display:block}
+.fotos .ft .badge{position:absolute;left:6px;bottom:6px}
+.fotos .ft-vazio{display:flex;height:100%;align-items:center;justify-content:center;font-size:12px;color:var(--n-500,#6b7685)}
 .nav{position:fixed;left:0;right:0;bottom:0;height:calc(var(--nav-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--white);border-top:1px solid var(--n-200);display:flex;z-index:6}
 .nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:var(--n-500);font:500 11px var(--font)}
 .nav a.on{color:var(--blue-700)}
@@ -454,6 +459,7 @@ const cliPorId=id=>S.clientes.find(c=>c.id===id);
 const veicDe=id=>S.veiculos.filter(v=>v.cliente_id===id);
 function erroBanco(e){
   const m=String((e&&e.message)||e||"");
+  if(/of_os_fotos|bucket not found/i.test(m)&&/does not exist|could not find|schema cache|bucket not found/i.test(m))return "O espaço das fotos ainda não foi criado no banco. Rode o arquivo supabase-oficina-fotos.sql no SQL Editor do Supabase.";
   if(/of_produtos_forn_uk/i.test(m))return "Já existe um produto com este código deste fornecedor.";
   if(/of_os_cliente_id_fkey/i.test(m))return "Este cliente tem ordens de serviço e não pode ser excluído. O histórico dele fica guardado.";
   if(/of_notas|of_bling_conexoes|fiscal_|\bncm\b/i.test(m)&&/does not exist|could not find|schema cache/i.test(m))return "As tabelas das notas fiscais ainda não foram criadas no banco. Rode o arquivo supabase-oficina-fiscal.sql no SQL Editor do Supabase.";
@@ -1294,6 +1300,7 @@ async function telaOrdem(v,arg){
         <div class="f"><label for="o_def">Defeito relatado pelo cliente</label><textarea id="o_def" placeholder="Ex.: esquentando, vazando água pela colmeia…"></textarea></div>
         <div class="f"><label for="o_cond">Condição e acessórios na chegada</label><textarea id="o_cond" placeholder="Ex.: veio com tampa, sem hélice, amassado do lado esquerdo…"></textarea></div>
       </div>
+      <div class="card span2"><h2>Fotos</h2><div id="fotos"></div></div>
       <div class="card span2"><div class="sec-h" style="margin-top:0"><h2 style="margin:0">Serviços e peças</h2><div class="actbar"><button class="btn sec sm" id="addS" type="button">${IC("plus","sm")} Serviço</button><button class="btn sec sm" id="addP" type="button">${IC("plus","sm")} Peça ou produto</button><button class="btn sec sm" id="addA" type="button">${IC("plus","sm")} Item avulso</button></div></div>
         <div id="itens"></div><div id="tot"></div></div>
       <div class="card"><h2>Andamento</h2><div id="and"></div></div>
@@ -1533,11 +1540,113 @@ async function telaOrdem(v,arg){
   ex&&(ex.onclick=()=>confirma("Excluir esta ordem de serviço?","Os itens dela também serão apagados e isso não pode ser desfeito. Se o serviço foi cancelado, é melhor mudar a situação para Cancelado.","Excluir",async()=>{
     const eDev=await sincronizaEstoqueOS(o.id,o.numero,"cancelado",[]);   // devolve ao estoque as peças que já tinham sido baixadas
     if(eDev)return toast(erroBanco(eDev));
+    await removeFotosOS(o.id);
     const{error}=await supa.from("of_os").delete().eq("id",o.id);
     if(error)return toast(erroBanco(error));
     S.os=S.os.filter(z=>z.id!==o.id);toast("Ordem de serviço excluída.");location.hash="#/os";
   }));
   desenhaBanner();desenhaItens();desenhaAnd();
+  painelFotos(q("#fotos"),o,async()=>{if(o.id)return o.id;const r=await depoisSalvar(null,"Ordem salva.");return r?r.id:null;});
+}
+
+/* ===================== fotos das ordens de serviço ===================== */
+const BUCKET_FOTOS="of-fotos";
+const MOMENTOS_FOTO={entrada:"Entrada",servico:"Durante o serviço",entrega:"Entrega"};
+/* reduz a foto do celular (vários MB) para ~300 KB, para caber muito mais no armazenamento gratuito */
+function reduzFoto(file,max=1600,qualidade=.82){
+  return new Promise((res,rej)=>{
+    const img=new Image(),url=URL.createObjectURL(file);
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      const k=Math.min(1,max/Math.max(img.width,img.height));
+      const w=Math.max(1,Math.round(img.width*k)),h=Math.max(1,Math.round(img.height*k));
+      const c=document.createElement("canvas");c.width=w;c.height=h;
+      c.getContext("2d").drawImage(img,0,0,w,h);
+      c.toBlob(b=>b?res(b):rej(new Error("Não foi possível preparar a foto.")),"image/jpeg",qualidade);
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("Não foi possível ler esta imagem. Use fotos em JPG ou PNG."));};
+    img.src=url;
+  });
+}
+async function removeFotosOS(osId){   // apaga os arquivos antes de excluir a ordem
+  try{
+    const{data}=await supa.from("of_os_fotos").select("path").eq("os_id",osId);
+    if(data&&data.length)await supa.storage.from(BUCKET_FOTOS).remove(data.map(f=>f.path));
+  }catch(e){}
+}
+function painelFotos(el,o,garanteId){
+  let fotos=[],urls={},erro="",enviando="";
+  const msgErro=erroBanco;
+  async function carrega(){
+    if(!o.id){fotos=[];urls={};return pinta();}
+    const{data,error}=await supa.from("of_os_fotos").select("*").eq("os_id",o.id).order("criado_em");
+    if(error){erro=msgErro(error);return pinta();}
+    erro="";fotos=data||[];urls={};
+    if(fotos.length){
+      const r=await supa.storage.from(BUCKET_FOTOS).createSignedUrls(fotos.map(f=>f.path),3600);
+      if(r.error)erro=msgErro(r.error);
+      else(r.data||[]).forEach(x=>{if(x.signedUrl)urls[x.path]=x.signedUrl;});
+    }
+    pinta();
+  }
+  function pinta(){
+    if(erro){el.innerHTML=`<div class="msg err">${esc(erro)}</div>`;return;}
+    el.innerHTML=`<div class="actbar" style="margin-bottom:12px"><button class="btn primary sm" id="f_cam" type="button" ${enviando?"disabled":""}>${IC("camera","sm")} Tirar foto</button><button class="btn sec sm" id="f_gal" type="button" ${enviando?"disabled":""}>${IC("image","sm")} Escolher da galeria</button></div>
+      <input type="file" id="f_i1" accept="image/*" capture="environment" hidden><input type="file" id="f_i2" accept="image/*" multiple hidden>
+      ${enviando?`<div class="msg">${esc(enviando)}</div>`:""}
+      ${fotos.length?`<div class="fotos">${fotos.map((f,i)=>`<button type="button" class="ft" data-i="${i}" aria-label="Abrir foto ${i+1}">${urls[f.path]?`<img src="${esc(urls[f.path])}" alt="${esc(f.legenda||MOMENTOS_FOTO[f.momento])}" loading="lazy">`:'<span class="ft-vazio">sem imagem</span>'}<span class="badge azul">${esc(MOMENTOS_FOTO[f.momento]||"")}</span></button>`).join("")}</div>`
+        :`<p style="margin:0;color:var(--n-500)">Nenhuma foto ainda. Fotografe o estado em que o equipamento chegou: amassados, peças que faltam, vazamentos.</p>`}`;
+    el.querySelector("#f_cam").onclick=()=>el.querySelector("#f_i1").click();
+    el.querySelector("#f_gal").onclick=()=>el.querySelector("#f_i2").click();
+    ["#f_i1","#f_i2"].forEach(s=>el.querySelector(s).onchange=ev=>{const l=[...ev.target.files];ev.target.value="";l.length&&envia(l);});
+    el.querySelectorAll(".ft").forEach(b=>b.onclick=()=>abre(+b.dataset.i));
+  }
+  async function envia(lista){
+    const id=await garanteId();if(!id)return;
+    const falhas=[];let feitas=0;
+    for(const [n,file] of lista.entries()){
+      enviando=`Enviando foto ${n+1} de ${lista.length}…`;pinta();
+      let path=null;
+      try{
+        const blob=await reduzFoto(file);
+        const momento=o.status==="entregue"?"entrega":(["servico","pronto"].includes(o.status)?"servico":"entrada");
+        path=`${S.empresa.id}/${id}/${novoId()}.jpg`;
+        const up=await supa.storage.from(BUCKET_FOTOS).upload(path,blob,{contentType:"image/jpeg",upsert:false});
+        if(up.error)throw up.error;
+        const ins=await supa.from("of_os_fotos").insert({os_id:id,path,momento}).select().single();
+        if(ins.error){await supa.storage.from(BUCKET_FOTOS).remove([path]);throw ins.error;}
+        feitas++;
+      }catch(e){falhas.push((file.name||("foto "+(n+1)))+": "+msgErro(e));}
+    }
+    enviando="";
+    await carrega();
+    if(feitas)toast(feitas+(feitas===1?" foto salva.":" fotos salvas."));
+    if(falhas.length)erroSheet(falhas.join("\n"),"Algumas fotos não foram salvas");
+  }
+  function abre(i){
+    const f=fotos[i];if(!f)return;
+    sheet(`<h2>Foto ${i+1} de ${fotos.length}</h2>
+      ${urls[f.path]?`<img src="${esc(urls[f.path])}" alt="" style="width:100%;max-height:58vh;object-fit:contain;border-radius:14px;background:var(--n-100);margin-bottom:12px">`:""}
+      <div class="grid2"><div class="f"><label for="fm">Momento</label><select id="fm">${Object.entries(MOMENTOS_FOTO).map(([k,n])=>`<option value="${k}" ${f.momento===k?"selected":""}>${n}</option>`).join("")}</select></div>
+        <div class="f"><label for="fl">Legenda</label><input id="fl" value="${esc(f.legenda)}" placeholder="Ex.: amassado do lado esquerdo"></div></div>
+      <div id="fe"></div>
+      <div class="actbar"><button class="btn primary" id="fs">Salvar</button>${urls[f.path]?`<a class="btn sec" href="${esc(urls[f.path])}" target="_blank" rel="noopener">Abrir inteira</a>`:""}<button class="btn danger" id="fx">Excluir</button><button class="btn sec" id="fc">Fechar</button></div>`,d=>{
+      d.querySelector("#fc").onclick=closeSheet;
+      d.querySelector("#fs").onclick=async()=>{
+        const{data,error}=await supa.from("of_os_fotos").update({momento:d.querySelector("#fm").value,legenda:d.querySelector("#fl").value.trim()}).eq("id",f.id).select().single();
+        if(error){d.querySelector("#fe").innerHTML=`<div class="msg err">${esc(erroBanco(error))}</div>`;return;}
+        Object.assign(f,data);closeSheet();pinta();toast("Foto atualizada.");
+      };
+      d.querySelector("#fx").onclick=()=>confirma("Excluir esta foto?","A foto é apagada de vez e isso não pode ser desfeito.","Excluir",async()=>{
+        const r1=await supa.storage.from(BUCKET_FOTOS).remove([f.path]);
+        if(r1.error)return toast("Não foi possível apagar o arquivo da foto. Tente de novo.");
+        const r2=await supa.from("of_os_fotos").delete().eq("id",f.id);
+        if(r2.error)return toast(erroBanco(r2.error));
+        fotos=fotos.filter(z=>z.id!==f.id);pinta();toast("Foto excluída.");
+      });
+    });
+  }
+  pinta();carrega();
 }
 
 /* ===================== estoque, fornecedores, compras e balcão ===================== */
@@ -2453,6 +2562,7 @@ function telaBackup(v){
       <div class="card"><h2>Baixar uma cópia dos seus dados</h2>
         <p>O plano gratuito do banco de dados não faz backup automático. Por isso, baixe uma cópia <b>uma vez por mês</b> e guarde o arquivo no seu computador e em um pen drive ou no Google Drive.</p>
         <p>O arquivo é uma planilha do Excel com uma aba para clientes, uma para veículos, uma para serviços, uma para produtos e peças (com o estoque), duas para as ordens de serviço (e seus itens) e uma para os dados da empresa.</p>
+        <p>As <b>fotos</b> das ordens de serviço ficam guardadas à parte e não vão neste arquivo. Para uma cópia delas, use o Supabase (Storage → of-fotos → baixar).</p>
         <div id="bm"></div>
         <button class="btn primary" id="bk">${IC("download","sm")} Baixar backup (.xlsx)</button>
         <p style="margin-top:14px">${ult?"Último backup neste computador: <b>"+esc(fmtData(ult))+"</b> (há "+diasDesde(ult)+" dias).":"Você ainda não baixou nenhum backup neste computador."}</p>

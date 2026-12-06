@@ -15,6 +15,7 @@ Sistema de gestão da **Radiadores Banheza** (linha leve e linha pesada).
   (`supabase-oficina-financeiro.sql`).
 - Etapa 5: notas fiscais pelo Bling (NFS-e dos serviços e NF-e das peças), criadas como rascunho e emitidas só
   com confirmação. Duas Edge Functions em `supabase/functions/` e `supabase-oficina-fiscal.sql`.
-- Próxima etapa: fotos na entrada.
+- Etapa 6: fotos nas ordens de serviço (câmera do celular ou galeria), em espaço privado do Supabase Storage
+  (`supabase-oficina-fotos.sql`).
 
 Instalação: veja [SETUP-OFICINA.md](SETUP-OFICINA.md).
