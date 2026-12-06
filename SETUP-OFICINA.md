@@ -9,6 +9,14 @@ App de gestão da **Radiadores Banheza**. Usa o mesmo projeto Supabase do Assist
 2. Cole todo o conteúdo de `supabase-oficina-base.sql` e clique em **Run**.
 3. O resultado final deve mostrar **5 linhas com "ok"**.
 
+### 1b. Criar a tabela de produtos e peças (Etapa 1 — complemento)
+
+Rode também `supabase-oficina-produtos.sql` (SQL Editor → New query → cole → Run). Devem aparecer **3 linhas "ok"**.
+Depois, no app: **Produtos e peças → Catálogo de fornecedor → Super Soldas → Cadastrar**. Isso traz os cerca de
+**1.960 produtos** dos catálogos (Linha Leve 2027, Importada 2026, Pesada 2026 e Acessórios 2026) com o código do
+fornecedor, medidas e aplicação, **com estoque zerado e sem preço**. Pode repetir o comando quando quiser: quem já
+está cadastrado não é alterado nem duplicado.
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:

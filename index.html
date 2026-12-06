@@ -108,6 +108,12 @@ button{font-family:inherit}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scrollbar-width:thin}
 .chip{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--n-300);background:var(--white);color:var(--n-600);font:500 13px var(--font);white-space:nowrap;cursor:pointer;flex:none}
 .chip.on{background:var(--blue-700);border-color:var(--blue-700);color:var(--white)}
+.filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.filtros select{height:40px;border-radius:var(--r-field);border:1px solid var(--n-300);padding:0 12px;font:400 14px var(--font);background:var(--white);color:var(--n-800);min-width:0;max-width:100%;flex:1 1 calc(50% - 8px)}
+@media (min-width:700px){.filtros select{flex:1 1 190px}}
+.filtros select:focus{outline:none;border-color:var(--blue-500);box-shadow:0 0 0 3px rgba(0,144,248,.18)}
+.cod{font:600 12px ui-monospace,Consolas,monospace;color:var(--n-600);white-space:nowrap}
+.sub{font-size:12px;color:var(--n-500)}
 .list{background:var(--white);border:1px solid var(--n-200);border-radius:var(--r-card);overflow:hidden}
 .item{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--n-100);text-decoration:none;color:inherit;cursor:pointer;min-height:64px}
 .item:last-child{border-bottom:0}
@@ -184,7 +190,8 @@ td{padding:10px 12px;border-top:1px solid var(--n-100);vertical-align:top}
   .sheet{border-radius:24px;max-width:640px;padding-bottom:22px}
 }
 .kpis4{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:16px}
-@media (min-width:900px){.kpis4{grid-template-columns:repeat(4,1fr)}}
+@media (min-width:900px){.kpis4{grid-template-columns:repeat(5,1fr)}}
+@media (max-width:899px){.kpis4 .kpi:last-child:nth-child(odd){grid-column:1/-1}}
 .kpi{background:var(--white);border:1px solid var(--n-200);border-radius:16px;padding:14px 16px}
 .kpi b{display:block;font:600 26px var(--display);color:var(--navy-900)}
 .kpi span{font-size:12.5px;color:var(--n-500)}
@@ -378,7 +385,8 @@ async function lerArquivo(file){
 
 /* ===================== estado e dados ===================== */
 let supa=null;
-const S={uid:null,email:"",empresa:null,clientes:[],veiculos:[],servicos:[],carregouErro:""};
+const S={uid:null,email:"",empresa:null,clientes:[],veiculos:[],servicos:[],produtos:[],produtosErro:"",carregouErro:""};
+function indexaProd(p){p._b=semAcento([p.nome,p.cod_fornecedor,p.codigo_interno,p.fornecedor,p.categoria,p.montadora,p.posicao,p.aplicacao,p.medidas,p.localizacao].join(" "));return p;}
 async function pagina(tabela){
   const out=[];
   for(let de=0;;de+=1000){
@@ -391,12 +399,20 @@ async function carregar(){
   const[e,c,v,s]=await Promise.all([supa.from("of_empresas").select("*").limit(1),pagina("of_clientes"),pagina("of_veiculos"),pagina("of_servicos")]);
   if(e.error)throw e.error;
   S.empresa=(e.data&&e.data[0])||{};S.clientes=c;S.veiculos=v;S.servicos=s;S.carregouErro="";
+  await carregarProdutos();
+}
+// produtos ficam à parte: se o arquivo supabase-oficina-produtos.sql ainda não foi rodado, o resto do app continua funcionando
+async function carregarProdutos(){
+  try{S.produtos=(await pagina("of_produtos")).map(indexaProd);S.produtosErro="";}
+  catch(e){S.produtos=[];S.produtosErro=erroBanco(e);}
 }
 const cliPorId=id=>S.clientes.find(c=>c.id===id);
 const veicDe=id=>S.veiculos.filter(v=>v.cliente_id===id);
 function erroBanco(e){
   const m=String((e&&e.message)||e||"");
+  if(/of_produtos_forn_uk/i.test(m))return "Já existe um produto com este código deste fornecedor.";
   if(/of_clientes_doc_uk|duplicate key/i.test(m))return "Já existe um cliente com este CNPJ/CPF.";
+  if(/of_produtos/i.test(m)&&/does not exist|could not find the table|schema cache/i.test(m))return "A tabela de produtos ainda não foi criada no banco. Rode o arquivo supabase-oficina-produtos.sql no SQL Editor do Supabase.";
   if(/relation .* does not exist|could not find the table|schema cache/i.test(m))return "As tabelas da oficina ainda não foram criadas no banco. Rode o arquivo supabase-oficina-base.sql no SQL Editor do Supabase.";
   if(/JWT|not authenticated|permission denied|row-level security|violates not-null/i.test(m))return "Sua sessão expirou ou este e-mail não tem acesso. Entre de novo.";
   if(/network|failed to fetch/i.test(m))return "Sem conexão com a internet. Tente de novo.";
@@ -487,7 +503,7 @@ async function esqueci(){
 
 /* ===================== roteador ===================== */
 const NAV_MOB=[["inicio","house","Início"],["clientes","users","Clientes"],["veiculos","car-front","Veículos"],["servicos","wrench","Serviços"],["mais","ellipsis","Mais"]];
-const NAV_SIDE=[["inicio","house","Início"],["clientes","users","Clientes"],["veiculos","car-front","Veículos e máquinas"],["servicos","wrench","Serviços e preços"],["-"],
+const NAV_SIDE=[["inicio","house","Início"],["clientes","users","Clientes"],["veiculos","car-front","Veículos e máquinas"],["servicos","wrench","Serviços e preços"],["produtos","package","Produtos e peças"],["-"],
   ["!os","clipboard-list","Ordens de serviço"],["!estoque","package","Estoque"],["!vendas","shopping-cart","Vendas"],["!financeiro","wallet","Financeiro"],["!relatorios","chart-column","Relatórios"],["-"],
   ["importar","file-spreadsheet","Importar planilha"],["empresa","building-2","Minha empresa"],["backup","download","Backup"]];
 function desenhaNav(atual){
@@ -501,11 +517,11 @@ function rota(){
   const [r,a]=(location.hash.replace(/^#\/?/,"")||"inicio").split("/");
   const v=$("#view");window.scrollTo(0,0);
   desenhaNav(r);
-  const mapa={inicio:telaInicio,clientes:()=>a?telaCliente(v,a):telaClientes(v),veiculos:telaVeiculos,servicos:telaServicos,importar:telaImportar,empresa:telaEmpresa,backup:telaBackup,mais:telaMais};
+  const mapa={inicio:telaInicio,clientes:()=>a?telaCliente(v,a):telaClientes(v),veiculos:telaVeiculos,servicos:telaServicos,produtos:telaProdutos,importar:telaImportar,empresa:telaEmpresa,backup:telaBackup,mais:telaMais};
   (mapa[r]||telaInicio)(v);
 }
 window.addEventListener("hashchange",rota);
-async function sair(){await supa.auth.signOut();S.uid=null;S.email="";S.empresa=null;S.clientes=[];S.veiculos=[];S.servicos=[];IMP=null;telaAuth("entrar");}
+async function sair(){await supa.auth.signOut();S.uid=null;S.email="";S.empresa=null;S.clientes=[];S.veiculos=[];S.servicos=[];S.produtos=[];S.produtosErro="";IMP=null;telaAuth("entrar");}
 const nomeEmpresa=()=>(S.empresa&&S.empresa.nome)||"Radiadores Banheza";
 
 /* ===================== início ===================== */
@@ -524,12 +540,14 @@ function telaInicio(v){
   const feitos=passos.filter(p=>p[1]).length;
   v.innerHTML=`<div class="ph"><div><p class="eyebrow">Início</p><h1>${esc(nomeEmpresa())}</h1></div></div>
     ${S.carregouErro?`<div class="msg err">${esc(S.carregouErro)}</div>`:""}
+    ${S.produtosErro?`<div class="msg warn">${esc(S.produtosErro)}</div>`:""}
     ${precisaBackup?`<div class="msg warn row between"><span>${dias==null?"Você ainda não fez nenhum backup dos seus dados.":"O último backup foi há "+dias+" dias."}</span><a class="btn sec sm" href="#/backup">Fazer backup</a></div>`:""}
     <div class="kpis4">
       <div class="kpi"><b>${S.clientes.length}</b><span>Clientes</span></div>
       <div class="kpi"><b>${S.veiculos.length}</b><span>Veículos e máquinas</span></div>
       <div class="kpi"><b>${S.veiculos.filter(x=>x.linha==="leve").length} · ${S.veiculos.filter(x=>x.linha==="pesada").length}</b><span>Linha leve · pesada</span></div>
       <div class="kpi"><b>${S.servicos.filter(s=>s.ativo).length}</b><span>Serviços cadastrados</span></div>
+      <a class="kpi" href="#/produtos" style="text-decoration:none;color:inherit"><b>${S.produtos.filter(p=>p.ativo).length.toLocaleString("pt-BR")}</b><span>Produtos e peças</span></a>
     </div>
     <div class="dash">
       <div class="card"><h2>Primeiros passos ${feitos===passos.length?"· tudo pronto":"· "+feitos+" de "+passos.length}</h2>
@@ -548,6 +566,7 @@ function telaInicio(v){
 function telaMais(v){
   v.innerHTML=`<p class="eyebrow">Mais</p><h1>Mais opções</h1><p class="lead">${esc(S.email)}</p>
     <div class="list">
+      <a class="item" href="#/produtos"><span class="avatar">${IC("package")}</span><div class="grow"><div class="t">Produtos e peças</div><div class="d">${S.produtos.length} cadastrados · caixas, defletores, hélices e mais</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/importar"><span class="avatar">${IC("file-spreadsheet")}</span><div class="grow"><div class="t">Importar planilha</div><div class="d">Traga clientes do Bling ou de qualquer sistema</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/empresa"><span class="avatar">${IC("building-2")}</span><div class="grow"><div class="t">Minha empresa</div><div class="d">Dados, garantia e documentos</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/backup"><span class="avatar">${IC("download")}</span><div class="grow"><div class="t">Backup</div><div class="d">Baixe uma cópia dos seus dados</div></div>${IC("chevron-right","sm")}</a>
@@ -832,6 +851,149 @@ function formServico(s,depois){
   });
 }
 
+/* ===================== produtos e peças ===================== */
+const UNIDADES=[["un","unidade"],["pct","pacote"],["cx","caixa"],["kg","quilo"],["L","litro"],["m","metro"],["par","par"],["kit","kit"]];
+const CATALOGOS=[{id:"supersoldas",nome:"Super Soldas",desc:"Caixas, defletores, hélices, conexões, soldas e acessórios (catálogos Leve 2027, Importada, Pesada e Acessórios 2026)",arquivo:"produtos-super-soldas.json"}];
+const COL=new Intl.Collator("pt-BR",{numeric:true,sensitivity:"base"});
+const fmtQtd=n=>(+n||0).toLocaleString("pt-BR",{maximumFractionDigits:3});
+const nomeLinha=l=>l==="leve"?"Leve":l==="pesada"?"Pesada":"";
+let FP={q:"",cat:"",mont:"",linha:"",est:"",lim:100};
+const CAT_PRIM=["Caixas","Defletores","Hélices","Suportes e torneirinhas","Conexões e adaptadores"];   // aparecem primeiro na lista
+const rankCat=c=>{const i=CAT_PRIM.indexOf(c);return i<0?99:i;};
+const repete=p=>!p.aplicacao||semAcento(p.nome).includes(semAcento(p.aplicacao));
+function opcoesProd(campo,atual,rotulo){
+  const m=new Map();S.produtos.forEach(p=>{const v=p[campo];if(v)m.set(v,(m.get(v)||0)+1);});
+  return `<option value="">${esc(rotulo)}</option>`+[...m.entries()].sort((a,b)=>COL.compare(a[0],b[0])).map(([v,n])=>`<option value="${esc(v)}" ${v===atual?"selected":""}>${esc(v)} (${n})</option>`).join("");
+}
+function telaProdutos(v){
+  v.innerHTML=`<div class="ph"><div><p class="eyebrow">Cadastro</p><h1>Produtos e peças</h1></div><div class="actbar"><button class="btn sec" id="cat">${IC("book-open","sm")} Catálogo de fornecedor</button><button class="btn primary" id="novo">${IC("plus","sm")} Novo produto</button></div></div>
+    <p class="lead">Peças e produtos que a oficina compra e vende, com o código que o fornecedor usa. O estoque começa zerado e passa a ser movimentado pelas compras e vendas nas próximas etapas.</p>
+    ${S.produtosErro?`<div class="msg warn">${esc(S.produtosErro)}</div>`:""}
+    <div class="search">${IC("search")}<input id="q" type="search" placeholder="Buscar nome, código, veículo ou medida" value="${esc(FP.q)}" aria-label="Buscar produtos"></div>
+    <div class="filtros">
+      <select id="fc" aria-label="Categoria">${opcoesProd("categoria",FP.cat,"Todas as categorias")}</select>
+      <select id="fm" aria-label="Montadora">${opcoesProd("montadora",FP.mont,"Todas as montadoras")}</select>
+      <select id="fl" aria-label="Linha"><option value="">Todas as linhas</option><option value="leve" ${FP.linha==="leve"?"selected":""}>Linha leve</option><option value="pesada" ${FP.linha==="pesada"?"selected":""}>Linha pesada</option></select>
+      <select id="fe" aria-label="Estoque"><option value="">Todo o estoque</option><option value="com" ${FP.est==="com"?"selected":""}>Com estoque</option><option value="zero" ${FP.est==="zero"?"selected":""}>Estoque zerado</option><option value="baixo" ${FP.est==="baixo"?"selected":""}>Abaixo do mínimo</option></select>
+    </div>
+    <p class="lead" id="cont" style="margin-bottom:10px"></p><div id="lista"></div>`;
+  const desenha=()=>{
+    const q=semAcento(FP.q).trim().split(/\s+/).filter(Boolean);
+    const lista=S.produtos.filter(p=>(!FP.cat||p.categoria===FP.cat)&&(!FP.mont||p.montadora===FP.mont)&&(!FP.linha||p.linha===FP.linha)
+      &&(!FP.est||(FP.est==="com"?+p.estoque>0:FP.est==="zero"?!(+p.estoque>0):(+p.estoque_minimo>0&&+p.estoque<+p.estoque_minimo)))
+      &&q.every(w=>p._b.includes(w)))
+      .sort((a,b)=>rankCat(a.categoria)-rankCat(b.categoria)||COL.compare(a.categoria||"~",b.categoria||"~")||COL.compare(a.montadora,b.montadora)||COL.compare(a.nome,b.nome));
+    v.querySelector("#cont").textContent=lista.length.toLocaleString("pt-BR")+(lista.length===1?" produto":" produtos");
+    if(!lista.length){
+      v.querySelector("#lista").innerHTML=`<div class="empty"><p>${S.produtos.length?"Nenhum produto encontrado. Tente outra busca ou limpe os filtros.":"Você ainda não tem produtos. Cadastre o primeiro ou traga o catálogo de um fornecedor."}</p>${S.produtos.length||S.produtosErro?"":`<div class="actbar" style="justify-content:center"><button class="btn primary" id="cat2">Catálogo de fornecedor</button><button class="btn sec" id="novo2">Novo produto</button></div>`}</div>`;
+      const c2=v.querySelector("#cat2");c2&&(c2.onclick=()=>catalogoFornecedor(v));const n2=v.querySelector("#novo2");n2&&(n2.onclick=()=>formProduto(null,()=>telaProdutos(v)));
+      return;
+    }
+    const mostra=lista.slice(0,FP.lim);
+    const bd=p=>[nomeLinha(p.linha)&&`<span class="badge azul">${nomeLinha(p.linha)}</span>`,p.importado&&'<span class="badge">Importado</span>',p.ativo===false&&'<span class="badge">Inativo</span>'].filter(Boolean).join(" ");
+    const est=p=>{const baixo=+p.estoque_minimo>0&&+p.estoque<+p.estoque_minimo;return `<span class="${baixo?"badge warn":""}">${esc(fmtQtd(p.estoque))} ${esc(p.unidade||"un")}</span>`;};
+    const mob=`<div class="list only-mob">${mostra.map(p=>`<div class="item" data-p="${esc(p.id)}"><span class="avatar">${IC("package")}</span><div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([p.cod_fornecedor&&"Cód. "+p.cod_fornecedor,p.medidas,p.montadora].filter(Boolean).join(" · "))}</div><div class="badges">${bd(p)}</div></div><div style="text-align:right;font-size:13px">${est(p)}<div class="sub">${esc(brl(p.preco_venda))}</div></div></div>`).join("")}</div>`;
+    const desk=`<div class="tblwrap only-desk"><table class="tbl-click"><thead><tr><th>Cód. fornecedor</th><th>Produto</th><th>Categoria</th><th>Medidas</th><th>Estoque</th><th>Preço de venda</th></tr></thead><tbody>${mostra.map(p=>`<tr data-p="${esc(p.id)}"><td><span class="cod">${esc(p.cod_fornecedor||"—")}</span></td><td><b>${esc(p.nome)}</b>${repete(p)?"":`<div class="sub">${esc(p.aplicacao.length>90?p.aplicacao.slice(0,88)+"…":p.aplicacao)}</div>`}<div class="badges">${bd(p)}</div></td><td>${esc(p.categoria)}</td><td style="white-space:nowrap">${esc(p.medidas||"—")}</td><td style="white-space:nowrap">${est(p)}</td><td style="white-space:nowrap">${esc(brl(p.preco_venda))}</td></tr>`).join("")}</tbody></table></div>`;
+    v.querySelector("#lista").innerHTML=mob+desk+(lista.length>mostra.length?`<div style="margin-top:12px"><button class="btn sec block" id="mais">Mostrar mais ${Math.min(100,lista.length-mostra.length)} (faltam ${(lista.length-mostra.length).toLocaleString("pt-BR")})</button></div>`:"");
+    v.querySelectorAll("#lista [data-p]").forEach(e=>e.onclick=()=>formProduto(S.produtos.find(p=>p.id===e.dataset.p),()=>telaProdutos(v)));
+    const mais=v.querySelector("#mais");mais&&(mais.onclick=()=>{FP.lim+=100;desenha();});
+  };
+  const reinicia=()=>{FP.lim=100;desenha();};
+  v.querySelector("#q").oninput=e=>{FP.q=e.target.value;reinicia();};
+  v.querySelector("#fc").onchange=e=>{FP.cat=e.target.value;reinicia();};
+  v.querySelector("#fm").onchange=e=>{FP.mont=e.target.value;reinicia();};
+  v.querySelector("#fl").onchange=e=>{FP.linha=e.target.value;reinicia();};
+  v.querySelector("#fe").onchange=e=>{FP.est=e.target.value;reinicia();};
+  v.querySelector("#novo").onclick=()=>formProduto(null,()=>telaProdutos(v));
+  v.querySelector("#cat").onclick=()=>catalogoFornecedor(v);
+  desenha();
+}
+function formProduto(p,depois){
+  const o=p||{nome:"",fornecedor:"",cod_fornecedor:"",codigo_interno:"",categoria:"",montadora:"",linha:"",importado:false,posicao:"",aplicacao:"",medidas:"",comprimento_mm:null,largura_mm:null,unidade:"un",estoque:0,estoque_minimo:0,preco_custo:null,preco_venda:null,localizacao:"",obs:"",ativo:true};
+  const mv=n=>n==null||n===""?"":String(n).replace(".",",");
+  const lista=(campo,id)=>`<datalist id="${id}">${[...new Set(S.produtos.map(z=>z[campo]).filter(Boolean))].sort((a,b)=>COL.compare(a,b)).map(c=>`<option value="${esc(c)}">`).join("")}</datalist>`;
+  sheet(`<h2>${p?"Editar produto":"Novo produto"}</h2>
+    <div class="f"><label for="pn">Nome do produto</label><input id="pn" value="${esc(o.nome)}" placeholder="Ex.: Caixa Palio Fire Inferior (Fiat)"></div>
+    <div class="grid2"><div class="f"><label for="pf">Fornecedor</label><input id="pf" list="pflist" value="${esc(o.fornecedor)}" placeholder="Ex.: Super Soldas">${lista("fornecedor","pflist")}</div><div class="f"><label for="pc">Código do fornecedor</label><input id="pc" value="${esc(o.cod_fornecedor||"")}" placeholder="O código que ele usa"></div></div>
+    <div class="grid2"><div class="f"><label for="pi">Código interno (opcional)</label><input id="pi" value="${esc(o.codigo_interno)}"></div><div class="f"><label for="pl">Localização no estoque</label><input id="pl" value="${esc(o.localizacao)}" placeholder="Ex.: Prateleira B2"></div></div>
+    <div class="grid2"><div class="f"><label for="pg">Categoria</label><input id="pg" list="pglist" value="${esc(o.categoria)}" placeholder="Ex.: Caixas">${lista("categoria","pglist")}</div><div class="f"><label for="pm">Montadora</label><input id="pm" list="pmlist" value="${esc(o.montadora)}" placeholder="Ex.: Fiat">${lista("montadora","pmlist")}</div></div>
+    <div class="grid2"><div class="f"><label for="pt">Linha</label><select id="pt"><option value="">Não se aplica</option><option value="leve" ${o.linha==="leve"?"selected":""}>Linha leve</option><option value="pesada" ${o.linha==="pesada"?"selected":""}>Linha pesada</option></select></div><div class="f"><label for="pp">Posição</label><input id="pp" list="pplist" value="${esc(o.posicao)}" placeholder="Superior, Inferior…"><datalist id="pplist"><option value="Superior"><option value="Inferior"><option value="Reservatório"></datalist></div></div>
+    <label class="chk"><input type="checkbox" id="pim" ${o.importado?"checked":""}> Produto importado</label>
+    <div class="f"><label for="pa">Aplicação (veículos em que serve)</label><textarea id="pa" placeholder="Modelos, anos, detalhes">${esc(o.aplicacao)}</textarea></div>
+    <div class="grid3"><div class="f"><label for="pcm">Comprimento (mm)</label><input id="pcm" inputmode="decimal" value="${esc(mv(o.comprimento_mm))}"></div><div class="f"><label for="plg">Largura (mm)</label><input id="plg" inputmode="decimal" value="${esc(mv(o.largura_mm))}"></div><div class="f"><label for="pu">Unidade</label><select id="pu">${UNIDADES.map(([k,n])=>`<option value="${k}" ${o.unidade===k?"selected":""}>${k} — ${n}</option>`).join("")}</select></div></div>
+    <div class="grid2"><div class="f"><label for="pe">Estoque atual</label><input id="pe" inputmode="decimal" value="${esc(mv(o.estoque))}"></div><div class="f"><label for="pem">Estoque mínimo (aviso)</label><input id="pem" inputmode="decimal" value="${esc(mv(o.estoque_minimo))}"></div></div>
+    <div class="grid2"><div class="f"><label for="pcu">Preço de custo (R$)</label><input id="pcu" inputmode="decimal" value="${esc(mv(o.preco_custo))}"></div><div class="f"><label for="pv">Preço de venda (R$)</label><input id="pv" inputmode="decimal" value="${esc(mv(o.preco_venda))}"></div></div>
+    <div class="f"><label for="po">Observações</label><textarea id="po">${esc(o.obs)}</textarea></div>
+    <label class="chk"><input type="checkbox" id="pat" ${o.ativo!==false?"checked":""}> Produto ativo</label>
+    <div id="pmsg"></div>
+    <div class="actbar" style="margin-top:8px"><button class="btn primary" id="ps">Salvar</button>${p?'<button class="btn danger" id="px">Excluir</button>':""}<button class="btn sec" id="pcn">Cancelar</button></div>`,d=>{
+    const msg=t=>{d.querySelector("#pmsg").innerHTML=`<div class="msg err">${esc(t)}</div>`;};
+    d.querySelector("#pcn").onclick=closeSheet;
+    d.querySelector("#ps").onclick=async()=>{
+      const g=id=>d.querySelector(id).value.trim();
+      if(!g("#pn"))return msg("Digite o nome do produto.");
+      const num=(id,rot)=>{const n=parseMoney(g(id));if(Number.isNaN(n))throw new Error("Confira "+rot+": use apenas números, como 12,50.");return n;};
+      let est,min,cu,pv,cm,lg;
+      try{est=num("#pe","o estoque atual");min=num("#pem","o estoque mínimo");cu=num("#pcu","o preço de custo");pv=num("#pv","o preço de venda");cm=num("#pcm","o comprimento");lg=num("#plg","a largura");}catch(e){return msg(e.message);}
+      const medidas=cm!=null&&lg!=null?`${String(cm).replace(".",",")}mm x ${String(lg).replace(".",",")}mm`:(p&&p.comprimento_mm==null&&p.largura_mm==null?o.medidas:"");
+      const obj={nome:g("#pn"),fornecedor:g("#pf"),cod_fornecedor:g("#pc")||null,codigo_interno:g("#pi"),localizacao:g("#pl"),categoria:g("#pg"),montadora:g("#pm"),linha:g("#pt"),posicao:g("#pp"),importado:d.querySelector("#pim").checked,aplicacao:g("#pa"),medidas,comprimento_mm:cm,largura_mm:lg,unidade:g("#pu")||"un",estoque:est||0,estoque_minimo:min||0,preco_custo:cu,preco_venda:pv,obs:g("#po"),ativo:d.querySelector("#pat").checked};
+      const b=d.querySelector("#ps");b.disabled=true;b.textContent="Salvando…";
+      const q=p?supa.from("of_produtos").update(obj).eq("id",p.id).select().single():supa.from("of_produtos").insert(obj).select().single();
+      const{data,error}=await q;
+      if(error){msg(erroBanco(error));b.disabled=false;b.textContent="Salvar";return;}
+      if(p){Object.assign(p,data);indexaProd(p);}else S.produtos.push(indexaProd(data));
+      closeSheet();toast("Produto salvo.");depois&&depois();
+    };
+    p&&(d.querySelector("#px").onclick=()=>confirma("Excluir produto?","Isso não pode ser desfeito. Se preferir apenas esconder, desmarque \"Produto ativo\".","Excluir",async()=>{
+      const{error}=await supa.from("of_produtos").delete().eq("id",p.id);
+      if(error)return toast(erroBanco(error));
+      S.produtos=S.produtos.filter(z=>z.id!==p.id);toast("Produto excluído.");depois&&depois();
+    }));
+  });
+}
+/* traz de uma vez todos os produtos de um catálogo de fornecedor (estoque zerado, sem preço) */
+function catalogoFornecedor(v){
+  const dentro=(html,fn)=>{const s=$("#scrim .sheet");s.innerHTML=html;fn&&fn(s);};
+  sheet(`<h2>Catálogo de fornecedor</h2><p>Cadastra de uma vez os produtos de um catálogo, com o <b>código que o fornecedor usa</b>, as medidas e os veículos em que cada peça serve. Tudo entra com <b>estoque zerado</b> e sem preço. Quem já estiver cadastrado não é alterado.</p>
+    <div class="list">${CATALOGOS.map(c=>`<div class="item" data-c="${c.id}"><span class="avatar">${IC("book-open")}</span><div class="grow"><div class="t">${esc(c.nome)}</div><div class="d">${esc(c.desc)}</div></div>${IC("chevron-right","sm")}</div>`).join("")}</div>
+    <div class="actbar" style="margin-top:12px"><button class="btn sec" id="cfx">Fechar</button></div>`,d=>{
+    d.querySelector("#cfx").onclick=closeSheet;
+    d.querySelectorAll("[data-c]").forEach(el=>el.onclick=async()=>{
+      const cat=CATALOGOS.find(c=>c.id===el.dataset.c);
+      dentro(`<h2>${esc(cat.nome)}</h2><p>Lendo o catálogo…</p>`);
+      let itens;
+      try{
+        const r=await fetch(cat.arquivo,{cache:"no-cache"});if(!r.ok)throw new Error("arquivo");
+        itens=await r.json();
+      }catch(e){return dentro(`<h2>${esc(cat.nome)}</h2><div class="msg err">Não foi possível ler o catálogo. Confira a internet e tente de novo.</div><div class="actbar"><button class="btn sec" id="cfx">Fechar</button></div>`,s=>{s.querySelector("#cfx").onclick=closeSheet;});}
+      const jaTem=new Set(S.produtos.map(p=>(p.fornecedor||"")+"|"+(p.cod_fornecedor||"")));
+      const faltam=itens.filter(i=>!jaTem.has(i.fornecedor+"|"+i.cod_fornecedor));
+      if(!faltam.length)return dentro(`<h2>${esc(cat.nome)}</h2><p>Todos os ${itens.length.toLocaleString("pt-BR")} produtos deste catálogo já estão cadastrados.</p><div class="actbar"><button class="btn sec" id="cfx">Fechar</button></div>`,s=>{s.querySelector("#cfx").onclick=closeSheet;});
+      const cats=new Map();faltam.forEach(i=>cats.set(i.categoria,(cats.get(i.categoria)||0)+1));
+      dentro(`<h2>${esc(cat.nome)}</h2><p>Vamos cadastrar <b>${faltam.length.toLocaleString("pt-BR")} produtos</b>${itens.length>faltam.length?` (${(itens.length-faltam.length).toLocaleString("pt-BR")} já estavam cadastrados)`:""}, todos com estoque zerado:</p>
+        <p style="font-size:13px;color:var(--n-600)">${[...cats.entries()].sort((a,b)=>b[1]-a[1]).map(([c,n])=>esc(c)+" ("+n+")").join(" · ")}</p>
+        <div id="cprog"></div><div class="actbar"><button class="btn primary" id="cgo">Cadastrar ${faltam.length.toLocaleString("pt-BR")} produtos</button><button class="btn sec" id="cfx">Cancelar</button></div>`,s=>{
+        s.querySelector("#cfx").onclick=closeSheet;
+        s.querySelector("#cgo").onclick=async()=>{
+          const go=s.querySelector("#cgo"),pr=s.querySelector("#cprog");go.disabled=true;s.querySelector("#cfx").disabled=true;
+          const campos=["fornecedor","cod_fornecedor","nome","categoria","montadora","linha","importado","posicao","aplicacao","medidas","comprimento_mm","largura_mm","unidade","fonte"];
+          let feitos=0;
+          for(let i=0;i<faltam.length;i+=400){
+            const lote=faltam.slice(i,i+400).map(it=>{const o={};campos.forEach(k=>{if(it[k]!==undefined&&it[k]!==null)o[k]=it[k];});return o;});
+            pr.innerHTML=`<div class="msg">Cadastrando… ${feitos.toLocaleString("pt-BR")} de ${faltam.length.toLocaleString("pt-BR")}</div>`;
+            const{error}=await supa.from("of_produtos").insert(lote);
+            if(error){pr.innerHTML=`<div class="msg err">${esc(erroBanco(error))} ${feitos?"Já foram cadastrados "+feitos+" produtos; rode de novo para continuar de onde parou.":""}</div>`;go.disabled=false;s.querySelector("#cfx").disabled=false;await carregarProdutos();return;}
+            feitos+=lote.length;
+          }
+          await carregarProdutos();
+          closeSheet();toast(feitos.toLocaleString("pt-BR")+" produtos cadastrados.");
+          if(location.hash==="#/produtos")telaProdutos(v);
+        };
+      });
+    });
+  });
+}
+
 /* ===================== minha empresa ===================== */
 function telaEmpresa(v){
   const e=S.empresa||{};
@@ -881,13 +1043,13 @@ function telaBackup(v){
     <div class="dash">
       <div class="card"><h2>Baixar uma cópia dos seus dados</h2>
         <p>O plano gratuito do banco de dados não faz backup automático. Por isso, baixe uma cópia <b>uma vez por mês</b> e guarde o arquivo no seu computador e em um pen drive ou no Google Drive.</p>
-        <p>O arquivo é uma planilha do Excel com uma aba para clientes, uma para veículos, uma para serviços e uma para os dados da empresa.</p>
+        <p>O arquivo é uma planilha do Excel com uma aba para clientes, uma para veículos, uma para serviços, uma para produtos e peças (com o estoque) e uma para os dados da empresa.</p>
         <div id="bm"></div>
         <button class="btn primary" id="bk">${IC("download","sm")} Baixar backup (.xlsx)</button>
         <p style="margin-top:14px">${ult?"Último backup neste computador: <b>"+esc(fmtData(ult))+"</b> (há "+diasDesde(ult)+" dias).":"Você ainda não baixou nenhum backup neste computador."}</p>
       </div>
       <div class="card"><h2>O que entra no backup</h2>
-        <ul class="futuro"><li>${IC("users","sm")}<span><b>${S.clientes.length}</b> clientes</span></li><li>${IC("car-front","sm")}<span><b>${S.veiculos.length}</b> veículos e máquinas</span></li><li>${IC("wrench","sm")}<span><b>${S.servicos.length}</b> serviços</span></li><li>${IC("building-2","sm")}<span>Dados da empresa</span></li></ul>
+        <ul class="futuro"><li>${IC("users","sm")}<span><b>${S.clientes.length}</b> clientes</span></li><li>${IC("car-front","sm")}<span><b>${S.veiculos.length}</b> veículos e máquinas</span></li><li>${IC("wrench","sm")}<span><b>${S.servicos.length}</b> serviços</span></li><li>${IC("package","sm")}<span><b>${S.produtos.length.toLocaleString("pt-BR")}</b> produtos e peças</span></li><li>${IC("building-2","sm")}<span>Dados da empresa</span></li></ul>
         <p style="margin-top:12px">As ordens de serviço, o estoque e o financeiro entram no backup assim que essas partes do app forem criadas.</p>
       </div>
     </div>`;
@@ -902,6 +1064,7 @@ function telaBackup(v){
       add("Clientes",S.clientes.map(c=>({Tipo:TIPOS_CLI[c.tipo]||c.tipo,"Nome / Razão social":c.razao,Fantasia:c.fantasia,"CPF/CNPJ":c.doc,IE:c.ie,Contato:c.contato,Celular:c.celular,Telefone:c.tel,"E-mail":c.email,CEP:c.cep,Endereço:c.endereco,Número:c.numero,Complemento:c.complemento,Bairro:c.bairro,Cidade:c.cidade,UF:c.uf,Observações:c.obs,Origem:c.origem,Ativo:c.ativo?"sim":"não","Criado em":c.criado_em})));
       add("Veículos",S.veiculos.map(x=>({Cliente:cn(x.cliente_id),Placa:fmtPlaca(x.placa),Tipo:nomeTipoVeic(x.tipo),Linha:x.linha,Marca:x.marca,Modelo:x.modelo,Ano:x.ano,Cor:x.cor,Observações:x.obs,"Criado em":x.criado_em})));
       add("Serviços",S.servicos.map(s=>({Serviço:s.nome,Categoria:s.categoria,"Preço linha leve":s.preco_leve,"Preço linha pesada":s.preco_pesada,"Tempo (min)":s.tempo_min,"Garantia (dias)":s.garantia_dias,Descrição:s.descricao,Ativo:s.ativo?"sim":"não"})));
+      add("Produtos",S.produtos.map(p=>({Produto:p.nome,"Cód. fornecedor":p.cod_fornecedor,Fornecedor:p.fornecedor,"Cód. interno":p.codigo_interno,Categoria:p.categoria,Montadora:p.montadora,Linha:p.linha,Importado:p.importado?"sim":"não",Posição:p.posicao,Aplicação:p.aplicacao,Medidas:p.medidas,Unidade:p.unidade,Estoque:p.estoque,"Estoque mínimo":p.estoque_minimo,"Preço de custo":p.preco_custo,"Preço de venda":p.preco_venda,Localização:p.localizacao,Observações:p.obs,Ativo:p.ativo?"sim":"não"})));
       const e=S.empresa||{};
       add("Empresa",[{Nome:e.nome,"Razão social":e.razao_social,CNPJ:e.cnpj,IE:e.ie,Telefone:e.telefone,WhatsApp:e.whatsapp,"E-mail":e.email,CEP:e.cep,Endereço:e.endereco,Número:e.numero,Complemento:e.complemento,Bairro:e.bairro,Cidade:e.cidade,UF:e.uf,"Garantia padrão (dias)":e.garantia_dias,"Termo de garantia":e.termo_garantia,Rodapé:e.rodape}]);
       X.writeFile(wb,"oficina-backup-"+hojeISO()+".xlsx");
