@@ -257,6 +257,37 @@ td{padding:10px 12px;border-top:1px solid var(--n-100);vertical-align:top}
 .pet .a{font:700 11px Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase}
 .pet .b{font:700 38px Arial,sans-serif;line-height:1.1}
 .pet .c{font:700 17px Arial,sans-serif}.pet .d{font-size:13px}.pet .e{margin-top:4px;font-size:11px}
+.cnpj-form label{display:block;font:500 12.5px/1.2 var(--font);color:var(--n-600);margin-bottom:6px}
+.cnpj-form .hint{display:block;margin-top:8px;font:400 12px/1.35 var(--font);color:var(--n-500)}
+.cnpj-linha{display:flex;gap:10px}
+.cnpj-linha input{flex:1;min-width:0;height:52px;border-radius:var(--r-field);border:1px solid var(--n-300);padding:0 16px;font:500 18px var(--font);letter-spacing:.04em;color:var(--navy-900)}
+.cnpj-linha input:focus{outline:none;border-color:var(--blue-500);box-shadow:0 0 0 3px rgba(0,144,248,.18)}
+.cnpj-linha .btn{height:52px}
+.cnpj-chip{display:inline-flex;align-items:center;gap:8px;height:auto;min-height:36px;padding:6px 14px}
+.cnpj-chip small{font:400 11px ui-monospace,Menlo,monospace;color:var(--n-500)}
+.cnpj-chip .dot{width:8px;height:8px;border-radius:50%;background:var(--n-300)}.cnpj-chip .dot.ok{background:#1aa35c}.cnpj-chip .dot.no{background:var(--danger)}
+.cnpj-res{padding:0;overflow:hidden}
+.cnpj-hd{display:flex;gap:16px;align-items:flex-start;padding:20px;background:var(--n-50);border-bottom:1px solid var(--n-200)}
+.cnpj-nome{font-size:22px;margin:0 0 6px}
+.cnpj-fant{color:var(--n-600);font-size:14px}
+.cnpj-num{margin-top:4px;font:500 13px ui-monospace,Menlo,monospace;color:var(--n-500)}
+.cnpj-st{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right}.cnpj-st small{color:var(--n-500);font-size:11.5px}
+.cnpj-st .badge{height:26px;font-size:12px;padding:0 12px}
+.cnpj-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:20px 20px 6px}
+.cnpj-tile{display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--n-200);border-radius:14px;background:var(--n-50);min-width:0}
+.cnpj-tile.span2{grid-column:1/-1}
+.cnpj-tile .avatar{width:36px;height:36px;border-radius:10px;background:var(--white);border:1px solid var(--n-200)}
+.cnpj-tile .k{font:600 10.5px var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--n-500);margin-bottom:2px}
+.cnpj-tile .v{font-weight:600;color:var(--navy-900);overflow-wrap:anywhere}
+.cnpj-at{margin:8px 20px 14px!important;font-size:12px}
+.cnpj-res .actbar{padding:0 20px 20px}
+.cnpj-tudo{margin-top:16px}
+.cnpj-tudo summary{cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none}
+.cnpj-tudo summary::-webkit-details-marker{display:none}
+.cnpj-tudo summary span{margin-left:auto;color:var(--n-500);font-size:12.5px}
+.cnpj-fbusca{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-2px 0 12px}
+.cnpj-fbusca .hint{flex:1;min-width:180px;font:400 12px/1.35 var(--font);color:var(--n-500)}
+@media (max-width:640px){.cnpj-tiles{grid-template-columns:1fr}.cnpj-hd{flex-direction:column}.cnpj-st{align-items:flex-start;text-align:left;flex-direction:row;flex-wrap:wrap}.cnpj-linha{flex-direction:column}.cnpj-linha input{flex:none;width:100%}.cnpj-linha .btn{width:100%}}
 @media print{
   body>*:not(#print-root){display:none!important}
   #print-root{display:block}
@@ -558,7 +589,7 @@ async function esqueci(){
 
 /* ===================== roteador ===================== */
 const NAV_MOB=[["inicio","house","Início"],["os","clipboard-list","Ordens"],["clientes","users","Clientes"],["servicos","wrench","Serviços"],["mais","ellipsis","Mais"]];
-const NAV_SIDE=[["inicio","house","Início"],["os","clipboard-list","Ordens de serviço"],["-"],["clientes","users","Clientes"],["veiculos","car-front","Veículos e máquinas"],["servicos","wrench","Serviços e preços"],["produtos","package","Produtos e peças"],["-"],
+const NAV_SIDE=[["inicio","house","Início"],["os","clipboard-list","Ordens de serviço"],["-"],["clientes","users","Clientes"],["veiculos","car-front","Veículos e máquinas"],["servicos","wrench","Serviços e preços"],["produtos","package","Produtos e peças"],["cnpj","search-check","Consulta CNPJ"],["-"],
   ["estoque","boxes","Estoque"],["compras","truck","Compras"],["fornecedores","contact","Fornecedores"],["vendas","shopping-cart","Balcão (vendas)"],["financeiro","wallet","Financeiro"],["relatorios","chart-column","Relatórios"],["fiscal","file-text","Notas fiscais"],["-"],
   ["importar","file-spreadsheet","Importar planilha"],["empresa","building-2","Minha empresa"],["backup","download","Backup"]];
 function desenhaNav(atual){
@@ -572,7 +603,7 @@ function rota(){
   const [r,a]=(location.hash.replace(/^#\/?/,"")||"inicio").split("/");
   const v=$("#view");window.scrollTo(0,0);
   desenhaNav(r);
-  const mapa={inicio:telaInicio,os:()=>a?telaOrdem(v,a):telaOS(v),clientes:()=>a?telaCliente(v,a):telaClientes(v),veiculos:telaVeiculos,servicos:telaServicos,produtos:telaProdutos,estoque:telaEstoque,fornecedores:telaFornecedores,financeiro:telaFinanceiro,relatorios:telaRelatorios,fiscal:telaFiscal,compras:()=>a?telaCompra(v,a):telaCompras(v),vendas:()=>a?telaVenda(v,a):telaVendas(v),importar:telaImportar,empresa:telaEmpresa,backup:telaBackup,mais:telaMais};
+  const mapa={inicio:telaInicio,os:()=>a?telaOrdem(v,a):telaOS(v),clientes:()=>a?telaCliente(v,a):telaClientes(v),veiculos:telaVeiculos,servicos:telaServicos,produtos:telaProdutos,estoque:telaEstoque,fornecedores:telaFornecedores,financeiro:telaFinanceiro,relatorios:telaRelatorios,fiscal:telaFiscal,compras:()=>a?telaCompra(v,a):telaCompras(v),vendas:()=>a?telaVenda(v,a):telaVendas(v),cnpj:()=>telaCnpj(v,a),importar:telaImportar,empresa:telaEmpresa,backup:telaBackup,mais:telaMais};
   (mapa[r]||telaInicio)(v);
 }
 window.addEventListener("hashchange",rota);
@@ -648,6 +679,7 @@ function telaMais(v){
       <a class="item" href="#/compras"><span class="avatar">${IC("truck")}</span><div class="grow"><div class="t">Compras</div><div class="d">${S.compras.length} registradas · entrada de mercadoria dos fornecedores</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/vendas"><span class="avatar">${IC("shopping-cart")}</span><div class="grow"><div class="t">Balcão (vendas)</div><div class="d">${S.vendas.length} vendas · produtos prontos sem ordem de serviço</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/fornecedores"><span class="avatar">${IC("contact")}</span><div class="grow"><div class="t">Fornecedores</div><div class="d">${S.fornecedores.length} cadastrados</div></div>${IC("chevron-right","sm")}</a>
+      <a class="item" href="#/cnpj"><span class="avatar">${IC("search-check")}</span><div class="grow"><div class="t">Consulta CNPJ</div><div class="d">Dados da Receita Federal · cadastre cliente ou fornecedor com um toque</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/financeiro"><span class="avatar">${IC("wallet")}</span><div class="grow"><div class="t">Financeiro</div><div class="d">Contas a receber e a pagar, despesas e caixa do mês</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/relatorios"><span class="avatar">${IC("chart-column")}</span><div class="grow"><div class="t">Relatórios</div><div class="d">Faturamento, lucro, serviços e clientes por período</div></div>${IC("chevron-right","sm")}</a>
       <a class="item" href="#/fiscal"><span class="avatar">${IC("file-text")}</span><div class="grow"><div class="t">Notas fiscais</div><div class="d">${S.notas.length} criadas · NFS-e e NF-e pelo Bling</div></div>${IC("chevron-right","sm")}</a>
@@ -716,6 +748,7 @@ const cardEndereco=(p,o)=>`<div class="f"><label for="${p}_cep">CEP</label><inpu
 function telaCliente(v,id){
   const novo=id==="novo";
   const c=novo?{id:null,tipo:"consumidor",razao:"",fantasia:"",doc:"",ie:"",cep:"",endereco:"",numero:"",complemento:"",bairro:"",cidade:"",uf:"",tel:"",celular:"",email:"",contato:"",obs:"",origem:"manual",ativo:true}:cliPorId(id);
+  const doCnpj=novo&&PRE_CLI;if(doCnpj){Object.assign(c,PRE_CLI);PRE_CLI=null;}
   if(!c){v.innerHTML=`<div class="empty"><p>Cliente não encontrado.</p><a class="btn sec" href="#/clientes">Voltar</a></div>`;return;}
   const campo=(k,rot,extra)=>`<div class="f"><label for="c_${k}">${rot}</label><input id="c_${k}" value="${esc(c[k]==null?"":c[k])}" ${extra||""}></div>`;
   const veics=()=>veicDe(c.id).sort((a,b)=>String(a.placa).localeCompare(String(b.placa)));
@@ -726,13 +759,14 @@ function telaCliente(v,id){
   };
   v.innerHTML=`<div class="ph"><div class="row"><a class="iconbtn" href="#/clientes" aria-label="Voltar">${IC("arrow-left")}</a><div><p class="eyebrow" style="margin:0 0 4px">Cliente</p><h1>${novo?"Novo cliente":esc(nomeCli(c))}</h1></div></div>
       <div class="actbar"><button class="btn primary" id="salvar2" type="button">Salvar cliente</button></div></div>
-    <div id="msg"></div>
+    <div id="msg">${doCnpj?`<div class="msg info">Dados trazidos da Receita Federal. Confira o tipo de cliente e o contato e toque em Salvar.</div>`:""}</div>
     <div class="formgrid">
     <div class="card"><h2>Dados do cliente</h2>
       <div class="f"><label for="c_tipo">Tipo de cliente</label><select id="c_tipo">${Object.entries(TIPOS_CLI).map(([k,n])=>`<option value="${k}" ${c.tipo===k?"selected":""}>${n}</option>`).join("")}</select><span class="hint">Consumidor: pessoa física. Parceiro: loja ou mecânica que traz serviço. Frota: transportadora ou empresa com vários veículos.</span></div>
       <div class="f"><label for="c_razao">Nome ou razão social</label><input id="c_razao" value="${esc(c.razao)}" autocomplete="off"></div>
       ${campo("fantasia","Nome fantasia")}
       <div class="grid2">${campo("doc","CPF ou CNPJ",'inputmode="numeric"')}${campo("ie","Inscrição estadual")}</div>
+      ${btnBuscaCnpj("c_rf","c_rfmsg","Com o CNPJ, preenche nome, endereço e contato.")}
     </div>
     <div class="card"><h2>Contato</h2>
       ${campo("contato","Nome da pessoa de contato")}
@@ -751,6 +785,7 @@ function telaCliente(v,id){
   if(!novo){desenhaVeics();v.querySelector("#addv").onclick=()=>formVeiculo(null,c.id,desenhaVeics);}
   v.querySelector("#salvar2").onclick=()=>v.querySelector("#salvar").click();
   ligaCep(v,"c");
+  ligaBuscaCnpj(v,"#c_doc","#c_rf","#c_rfmsg",(r,set)=>set("#c_razao",r.razao)+set("#c_fantasia",r.fantasia)+set("#c_ie",r.ie)+set("#c_celular",r.celular)+set("#c_tel",r.tel)+set("#c_email",r.email)+set("#c_cep",fmtCep(r.cep))+set("#c_endereco",r.endereco)+set("#c_numero",r.numero)+set("#c_complemento",r.complemento)+set("#c_bairro",r.bairro)+set("#c_cidade",r.cidade)+set("#c_uf",r.uf));
   v.querySelector("#salvar").onclick=async()=>{
     const g=k=>v.querySelector("#c_"+k).value.trim();
     const msg=t=>{v.querySelector("#msg").innerHTML=`<div class="msg err">${esc(t)}</div>`;window.scrollTo(0,0);};
@@ -776,6 +811,220 @@ function telaCliente(v,id){
     S.clientes=S.clientes.filter(x=>x.id!==c.id);S.veiculos=S.veiculos.filter(x=>x.cliente_id!==c.id);
     toast("Cliente excluído.");location.hash="#/clientes";
   }));
+}
+
+/* ===================== consulta CNPJ (dados públicos da Receita Federal · API publica.cnpj.ws) =====================
+   Mesmo serviço usado no app da H2O. Gratuito, sem chave, até 3 consultas por minuto por aparelho.
+   As 10 últimas consultas ficam guardadas no aparelho e reabrem sem gastar consulta. */
+const CNPJ_API="https://publica.cnpj.ws/cnpj/";
+const CNPJ_DIAS_CACHE=7;
+let CNPJ_ATUAL=null;   // última consulta aberta na tela
+let PRE_CLI=null;      // dados que a tela de consulta manda para "Novo cliente"
+function cnpjValido(s){
+  const d=dig(s);if(d.length!==14||/^(\d)\1{13}$/.test(d))return false;
+  const dv=n=>{let soma=0,p=n-7;for(let i=0;i<n;i++){soma+=+d[i]*p--;if(p<2)p=9;}const r=soma%11;return r<2?0:11-r;};
+  return dv(12)===+d[12]&&dv(13)===+d[13];
+}
+function mascaraCnpj(s){const d=dig(s).slice(0,14);let r=d.slice(0,2);if(d.length>2)r+="."+d.slice(2,5);if(d.length>5)r+="."+d.slice(5,8);if(d.length>8)r+="/"+d.slice(8,12);if(d.length>12)r+="-"+d.slice(12);return r;}
+function ultimasCnpj(){try{const l=JSON.parse(lsGet("of_cnpj_ult")||"[]");return Array.isArray(l)?l:[];}catch(e){return [];}}
+function guardaCnpj(j,em){
+  const d=dig(j&&j.estabelecimento&&j.estabelecimento.cnpj);if(!d)return;
+  const l=ultimasCnpj().filter(x=>x.cnpj!==d);
+  l.unshift({cnpj:d,nome:(j.estabelecimento.nome_fantasia||j.razao_social||"").trim(),sit:j.estabelecimento.situacao_cadastral||"",em,j});
+  lsSet("of_cnpj_ult",JSON.stringify(l.slice(0,10)));
+}
+/* devolve {j, em, cache}. Usa a cópia guardada (até 7 dias) a menos que forcar=true. */
+async function consultaCnpj(s,forcar){
+  const d=dig(s);
+  if(!d)throw new Error("Digite o CNPJ.");
+  if(d.length===11)throw new Error("Isso é um CPF. A consulta na Receita é só para CNPJ (14 números).");
+  if(d.length!==14)throw new Error("O CNPJ tem 14 números. Confira o que foi digitado.");
+  if(!cnpjValido(d))throw new Error("Este CNPJ não existe: os dois últimos números (dígitos verificadores) não conferem. Confira o que foi digitado.");
+  if(!forcar){
+    const g=ultimasCnpj().find(x=>x.cnpj===d);
+    if(g&&g.j&&(Date.now()-new Date(g.em).getTime())<CNPJ_DIAS_CACHE*864e5){guardaCnpj(g.j,g.em);return{j:g.j,em:g.em,cache:true};}
+  }
+  if(navigator.onLine===false)throw new Error("Sem internet. A consulta de CNPJ precisa de conexão.");
+  let r;
+  try{r=await fetch(CNPJ_API+d);}
+  catch(e){throw new Error("Não foi possível falar com a Receita agora. Verifique a internet e tente de novo.");}
+  if(r.status===404)throw new Error("CNPJ não encontrado na base da Receita Federal.");
+  if(r.status===429){const w=parseInt(r.headers.get("retry-after"),10);throw new Error("A consulta gratuita permite 3 CNPJs por minuto. Espere "+(w>0&&w<600?w+" segundos":"um minuto")+" e tente de novo.");}
+  if(!r.ok)throw new Error("A Receita não respondeu (erro "+r.status+"). Tente de novo em instantes.");
+  let j;try{j=await r.json();}catch(e){throw new Error("A resposta da Receita veio incompleta. Tente de novo.");}
+  if(!j||!j.estabelecimento)throw new Error("A Receita não devolveu os dados deste CNPJ. Tente de novo em instantes.");
+  const em=new Date().toISOString();guardaCnpj(j,em);
+  return{j,em,cache:false};
+}
+/* resposta da Receita -> campos do cadastro (mesmos nomes da tabela of_clientes) */
+function cnpjParaCadastro(j){
+  const e=(j&&j.estabelecimento)||{},uf=(e.estado&&e.estado.sigla)||"";
+  const ies=e.inscricoes_estaduais||[];
+  const ie=(ies.find(x=>x.ativo&&x.estado&&x.estado.sigla===uf)||{}).inscricao_estadual||"";
+  const fones=[[e.ddd1,e.telefone1],[e.ddd2,e.telefone2]].map(([a,b])=>dig((a||"")+(b||""))).filter(x=>x.length>=10);
+  const cel=fones.find(x=>x.length===11&&x[2]==="9")||"";
+  const fixo=fones.find(x=>x!==cel)||"";
+  return{razao:(j.razao_social||"").trim(),fantasia:(e.nome_fantasia||"").trim(),doc:dig(e.cnpj),ie,cep:dig(e.cep),
+    endereco:[e.tipo_logradouro,e.logradouro].filter(Boolean).join(" ").replace(/\s+/g," ").trim(),numero:(e.numero||"").trim(),
+    complemento:(e.complemento||"").replace(/\s+/g," ").trim(),bairro:(e.bairro||"").trim(),cidade:(e.cidade&&e.cidade.nome)||"",uf,
+    celular:cel?fmtTel(cel):"",tel:fixo?fmtTel(fixo):"",email:(e.email||"").trim().toLowerCase(),situacao:e.situacao_cadastral||""};
+}
+/* linhas de informação: [rótulo, valor, ícone, ocupa 2 colunas] */
+function camposCnpj(j){
+  const e=j.estabelecimento||{},r=cnpjParaCadastro(j),s=j.simples;
+  const fones=[[e.ddd1,e.telefone1],[e.ddd2,e.telefone2]].map(([a,b])=>fmtTel(dig((a||"")+(b||"")))).filter(Boolean);
+  const ies=(e.inscricoes_estaduais||[]).map(x=>x.inscricao_estadual+(x.estado&&x.estado.sigla?" ("+x.estado.sigla+")":"")+(x.ativo?"":" · inativa"));
+  const at=e.atividade_principal;
+  const simples=s?[s.simples==="Sim"?"Optante"+(s.data_opcao_simples?" desde "+dataBR(s.data_opcao_simples):""):"Não optante",s.mei==="Sim"?"MEI":""].filter(Boolean).join(" · "):"";
+  return[
+    ["Endereço",[r.endereco,r.numero,r.complemento,r.bairro].filter(Boolean).join(", "),"map-pin",2],
+    ["Cidade / UF",[r.cidade,r.uf].filter(Boolean).join(" / "),"map",1],
+    ["CEP",fmtCep(r.cep),"mailbox",1],
+    ["Telefone",fones.join(" · "),"phone",1],
+    ["E-mail",r.email,"mail",1],
+    ["CNAE principal",at?[at.subclasse,at.descricao].filter(Boolean).join(" — "):"","tag",2],
+    ["Inscrições estaduais",ies.join(" · "),"file-text",2],
+    ["Capital social",j.capital_social!=null&&j.capital_social!==""?brl(+j.capital_social):"","banknote",1],
+    ["Porte",j.porte&&j.porte.descricao,"building",1],
+    ["Natureza jurídica",j.natureza_juridica&&j.natureza_juridica.descricao,"landmark",1],
+    ["Início da atividade",dataBR(e.data_inicio_atividade),"calendar",1],
+    ["Simples Nacional",simples,"receipt",1]
+  ].filter(x=>x[1]);
+}
+const rotuloCampo=k=>k.replace(/^estabelecimento\./,"").replace(/\[(\d+)\]/g," $1").replace(/\./g," › ").replace(/_/g," ");
+function achataJson(o,p,out){
+  out=out||[];
+  if(o==null||o===""){out.push([p,""]);return out;}
+  if(Array.isArray(o)){if(!o.length)out.push([p,""]);o.forEach((x,i)=>achataJson(x,p+"["+(i+1)+"]",out));return out;}
+  if(typeof o==="object"){Object.keys(o).forEach(k=>achataJson(o[k],p?p+"."+k:k,out));return out;}
+  out.push([p,String(o).trim()]);return out;
+}
+function baixarArq(nome,conteudo,tipo){
+  const u=URL.createObjectURL(new Blob([conteudo],{type:tipo}));
+  const a=document.createElement("a");a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),1500);
+}
+async function copiaTexto(t,ok){try{await navigator.clipboard.writeText(t);toast(ok);}catch(e){toast("Não foi possível copiar neste navegador.");}}
+function resumoCnpj(j){
+  const r=cnpjParaCadastro(j);
+  return [j.razao_social,r.fantasia&&"Nome fantasia: "+r.fantasia,"CNPJ: "+fmtDoc(r.doc),"Situação: "+(r.situacao||"—")]
+    .concat(camposCnpj(j).map(([k,v])=>k+": "+v)).filter(Boolean).join("\n");
+}
+function docCnpj(j){
+  const e=j.estabelecimento||{},r=cnpjParaCadastro(j),soc=j.socios||[],sec=e.atividades_secundarias||[];
+  return `<div class="pdoc"><div class="ph1"><div><div class="emp">${esc(j.razao_social)}</div>${r.fantasia?`<div>${esc(r.fantasia)}</div>`:""}<div>CNPJ ${esc(fmtDoc(r.doc))}${e.tipo?" · "+esc(e.tipo):""}</div></div>
+    <div class="num"><div class="t">CONSULTA CNPJ</div><div>Situação: <b>${esc(r.situacao||"—")}</b>${e.data_situacao_cadastral?" desde "+esc(dataBR(e.data_situacao_cadastral)):""}</div><div>Emitido em ${esc(new Date().toLocaleDateString("pt-BR"))}</div></div></div>
+    ${camposCnpj(j).map(([k,v])=>`<div class="bx"><b>${esc(k)}:</b> ${esc(v)}</div>`).join("")}
+    ${soc.length?`<div class="bx"><b>Sócios:</b> ${soc.map(s=>esc(s.nome)+(s.qualificacao_socio&&s.qualificacao_socio.descricao?" ("+esc(s.qualificacao_socio.descricao.trim())+")":"")).join("; ")}</div>`:""}
+    ${sec.length?`<div class="bx sm"><b>Atividades secundárias:</b> ${sec.map(a=>esc(a.subclasse+" "+a.descricao)).join("; ")}</div>`:""}
+    <div class="rod">Fonte: dados públicos da Receita Federal${j.atualizado_em?" (atualizados em "+esc(dataBR(j.atualizado_em))+")":""}. Emitido por ${esc(nomeEmpresa())}.</div></div>`;
+}
+/* botão "Buscar na Receita" ao lado do campo CNPJ de um formulário.
+   Preenche só os campos vazios e avisa quantos foram mantidos. aplicar(r,set) devolve a soma dos set(). */
+function ligaBuscaCnpj(root,docSel,btnSel,msgSel,aplicar){
+  const b=root.querySelector(btnSel),m=root.querySelector(msgSel),inp=root.querySelector(docSel);if(!b||!inp)return;
+  b.onclick=async()=>{
+    const rot=b.innerHTML;b.disabled=true;b.textContent="Buscando…";m.textContent="";
+    try{
+      const{j}=await consultaCnpj(inp.value);
+      const r=cnpjParaCadastro(j);let mantidos=0;
+      const set=(sel,val)=>{const e=root.querySelector(sel);if(!e||!val)return 0;const atual=e.value.trim();if(atual){if(semAcento(atual)!==semAcento(String(val)))mantidos++;return 0;}e.value=val;return 1;};
+      inp.value=r.doc;
+      const n=aplicar(r,set);
+      m.innerHTML=(r.situacao&&r.situacao!=="Ativa"?`<b style="color:var(--danger)">Atenção: CNPJ ${esc(r.situacao.toLowerCase())} na Receita.</b> `:"")+
+        esc(n?(n===1?"1 campo preenchido":n+" campos preenchidos")+" com os dados da Receita. Confira antes de salvar.":"Nenhum campo vazio para preencher.")+
+        (mantidos?esc(" "+(mantidos===1?"1 campo que já estava preenchido foi mantido":mantidos+" campos que já estavam preenchidos foram mantidos")+"."):"");
+    }catch(e){m.textContent=e.message;}
+    finally{b.disabled=false;b.innerHTML=rot;}
+  };
+}
+const btnBuscaCnpj=(id,msgId,dica)=>`<div class="cnpj-fbusca"><button class="btn sec sm" type="button" id="${id}">${IC("search-check","sm")} Buscar CNPJ na Receita</button><span class="hint" id="${msgId}">${esc(dica||"Digite o CNPJ acima e toque aqui para preencher o resto.")}</span></div>`;
+
+function telaCnpj(v,a){
+  v.innerHTML=`<div class="ph"><div><p class="eyebrow">Cadastro</p><h1>Consulta CNPJ</h1></div></div>
+    <p class="lead">Dados públicos da Receita Federal: razão social, situação, endereço, contato, atividades e sócios. Depois é só cadastrar como cliente ou fornecedor.</p>
+    <form class="card cnpj-form" id="cf" autocomplete="off" novalidate>
+      <label for="cq">CNPJ</label>
+      <div class="cnpj-linha"><input id="cq" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00"><button class="btn primary" id="cb" type="submit">${IC("search","sm")} Consultar</button></div>
+      <span class="hint">Pode colar com ou sem pontos, a máscara entra sozinha. Gratuito: até 3 CNPJs por minuto. Consultas dos últimos ${CNPJ_DIAS_CACHE} dias reabrem sem gastar consulta.</span>
+    </form>
+    <div id="cult"></div><div id="cmsg"></div><div id="cres"></div>`;
+  const inp=v.querySelector("#cq"),btn=v.querySelector("#cb"),res=v.querySelector("#cres"),msg=v.querySelector("#cmsg"),ult=v.querySelector("#cult");
+  inp.oninput=()=>{inp.value=mascaraCnpj(inp.value);};
+  const vazio=()=>{res.innerHTML=`<div class="empty"><p>Digite um CNPJ para começar. A consulta traz razão social, situação cadastral, endereço, telefone, e-mail, CNAE, inscrições estaduais, Simples Nacional e sócios.</p></div>`;};
+  const desenhaUlt=()=>{
+    const l=ultimasCnpj();
+    ult.innerHTML=l.length?`<div class="card"><div class="row between" style="margin-bottom:10px"><h2 style="margin:0;font-size:15px">${IC("history","sm")} Últimas consultas</h2><button class="btn sec sm" id="climp" type="button">Limpar</button></div>
+      <div class="chips" style="margin:0;flex-wrap:wrap">${l.map(x=>`<button class="chip cnpj-chip" type="button" data-c="${esc(x.cnpj)}"><i class="dot ${x.sit==="Ativa"?"ok":"no"}"></i>${esc(x.nome||fmtDoc(x.cnpj))}<small>${esc(fmtDoc(x.cnpj))}</small></button>`).join("")}</div></div>`:"";
+    ult.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{inp.value=mascaraCnpj(b.dataset.c);busca(false);});
+    const lp=ult.querySelector("#climp");lp&&(lp.onclick=()=>{lsSet("of_cnpj_ult","[]");desenhaUlt();toast("Lista de consultas apagada deste aparelho.");});
+  };
+  const busca=async forcar=>{
+    msg.innerHTML="";btn.disabled=true;btn.textContent="Consultando…";
+    res.innerHTML=`<div class="empty"><p>Consultando a Receita Federal…</p></div>`;
+    try{
+      const c=await consultaCnpj(inp.value,forcar);CNPJ_ATUAL=c;
+      history.replaceState(null,"","#/cnpj/"+dig(inp.value));
+      desenhaCnpj(res,c,()=>busca(true));desenhaUlt();
+    }catch(e){res.innerHTML="";msg.innerHTML=`<div class="msg err">${esc(e.message)}</div>`;if(!res.innerHTML)vazio();}
+    finally{btn.disabled=false;btn.innerHTML=IC("search","sm")+" Consultar";}
+  };
+  v.querySelector("#cf").onsubmit=e=>{e.preventDefault();busca(false);};
+  desenhaUlt();
+  if(a&&dig(a)){inp.value=mascaraCnpj(a);busca(false);}
+  else if(CNPJ_ATUAL){inp.value=mascaraCnpj(CNPJ_ATUAL.j.estabelecimento.cnpj);desenhaCnpj(res,CNPJ_ATUAL,()=>busca(true));}
+  else{vazio();inp.focus();}
+}
+function desenhaCnpj(el,c,refazer){
+  const j=c.j,e=j.estabelecimento||{},r=cnpjParaCadastro(j),d=r.doc;
+  const cor={Ativa:"good",Suspensa:"warn",Inapta:"crit",Baixada:"crit",Nula:"crit"}[r.situacao]||"";
+  const cli=S.clientes.find(x=>dig(x.doc)===d),forn=(S.fornecedores||[]).find(x=>dig(x.doc)===d);
+  const soc=j.socios||[],sec=e.atividades_secundarias||[];
+  const todos=achataJson(j,"");
+  const cheios=todos.filter(x=>x[1]!=="");
+  const mot=e.motivo_situacao_cadastral&&e.motivo_situacao_cadastral.descricao;
+  const quando=new Date(c.em);
+  el.innerHTML=`${r.situacao&&r.situacao!=="Ativa"?`<div class="msg warn">Atenção: na Receita este CNPJ está <b>${esc(r.situacao)}</b>${mot?" ("+esc(mot)+")":""}. Confira antes de fechar negócio ou emitir nota.</div>`:""}
+    <div class="card cnpj-res">
+      <div class="cnpj-hd"><div class="grow"><p class="eyebrow" style="margin-bottom:6px">Razão social</p><h2 class="cnpj-nome">${esc(j.razao_social)}</h2>
+        ${r.fantasia?`<div class="cnpj-fant">Nome fantasia: <b>${esc(r.fantasia)}</b></div>`:""}<div class="cnpj-num">${esc(fmtDoc(d))}</div></div>
+        <div class="cnpj-st"><span class="badge ${cor}">${esc(r.situacao||"—")}</span>${e.data_situacao_cadastral?`<small>desde ${esc(dataBR(e.data_situacao_cadastral))}</small>`:""}
+          <div class="badges">${e.tipo?`<span class="badge azul">${esc(e.tipo)}</span>`:""}${j.simples&&j.simples.mei==="Sim"?'<span class="badge">MEI</span>':""}</div></div></div>
+      <div class="cnpj-tiles">${camposCnpj(j).map(([k,val,ic,sp])=>`<div class="cnpj-tile${sp===2?" span2":""}"><span class="avatar">${IC(ic,"sm")}</span><div class="grow"><div class="k">${esc(k)}</div><div class="v">${esc(val)}</div></div></div>`).join("")}</div>
+      <p class="cnpj-at">${j.atualizado_em?"Base da Receita atualizada em "+esc(dataBR(j.atualizado_em))+" · ":""}${c.cache?"consulta guardada de ":"consultado em "}${esc(quando.toLocaleDateString("pt-BR"))} às ${esc(quando.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}))}</p>
+      <div class="actbar">
+        ${cli?`<a class="btn primary" href="#/clientes/${esc(cli.id)}">${IC("user","sm")} Abrir cliente</a>`:`<button class="btn primary" id="ccli" type="button">${IC("user-plus","sm")} Cadastrar como cliente</button>`}
+        <button class="btn sec" id="cfor" type="button">${IC(forn?"contact":"truck","sm")} ${forn?"Abrir fornecedor":"Cadastrar como fornecedor"}</button>
+        <button class="btn sec" id="ccop" type="button">${IC("copy","sm")} Copiar resumo</button>
+        <button class="btn sec" id="cimp" type="button">${IC("printer","sm")} Imprimir / PDF</button>
+        <button class="btn sec" id="cref" type="button">${IC("refresh-cw","sm")} Consultar de novo</button>
+      </div>
+    </div>
+    ${soc.length?`<div class="sec-h"><h2>Quadro de sócios (${soc.length})</h2></div><div class="list">${soc.map(s=>`<div class="item" style="cursor:default"><span class="avatar">${IC(s.tipo==="Pessoa Jurídica"?"building-2":"user","sm")}</span><div class="grow"><div class="t">${esc(s.nome)}</div><div class="d">${esc([s.qualificacao_socio&&s.qualificacao_socio.descricao&&s.qualificacao_socio.descricao.trim(),s.data_entrada&&"desde "+dataBR(s.data_entrada),s.faixa_etaria].filter(Boolean).join(" · "))}</div></div></div>`).join("")}</div>`:""}
+    ${sec.length?`<div class="sec-h"><h2>Atividades secundárias (${sec.length})</h2></div><div class="list">${sec.map(a=>`<div class="item" style="cursor:default;min-height:0"><div class="grow"><div class="t" style="font-weight:500">${esc(a.descricao)}</div><div class="d">CNAE ${esc(a.subclasse)}</div></div></div>`).join("")}</div>`:""}
+    <details class="card cnpj-tudo"><summary>${IC("braces","sm")} <b>Todos os dados retornados</b><span>${cheios.length} campos com informação</span></summary>
+      <div class="actbar" style="margin:14px 0 12px"><button class="btn sec sm" id="ccsv" type="button">${IC("file-spreadsheet","sm")} Baixar CSV</button><button class="btn sec sm" id="cjson" type="button">${IC("download","sm")} Baixar JSON</button><button class="btn sec sm" id="ccopj" type="button">${IC("copy","sm")} Copiar JSON</button><label class="chk" style="margin:0 0 0 auto"><input type="checkbox" id="cvaz"> Mostrar campos vazios</label></div>
+      <div class="tblwrap"><table><tbody id="ctb"></tbody></table></div></details>`;
+  const tb=el.querySelector("#ctb");
+  const linhas=vaz=>{tb.innerHTML=(vaz?todos:cheios).map(([k,val])=>`<tr><td style="color:var(--n-500);white-space:nowrap">${esc(rotuloCampo(k))}</td><td>${val===""?'<span style="color:var(--n-400)">—</span>':esc(val)}</td></tr>`).join("");};
+  linhas(false);
+  el.querySelector("#cvaz").onchange=ev=>linhas(ev.target.checked);
+  const ccli=el.querySelector("#ccli");
+  ccli&&(ccli.onclick=()=>{const x=cnpjParaCadastro(j);delete x.situacao;PRE_CLI=Object.assign({tipo:"parceiro"},x);location.hash="#/clientes/novo";});
+  el.querySelector("#cfor").onclick=()=>{
+    const redesenha=()=>desenhaCnpj(el,c,refazer);
+    if(forn)return formFornecedor(forn,redesenha);
+    formFornecedor(null,redesenha,null,{nome:r.fantasia||r.razao,doc:r.doc,cidade:r.cidade,whatsapp:r.celular,tel:r.tel,email:r.email});
+  };
+  el.querySelector("#ccop").onclick=()=>copiaTexto(resumoCnpj(j),"Resumo copiado.");
+  el.querySelector("#cimp").onclick=()=>imprimir(docCnpj(j),"size:A4;margin:12mm");
+  el.querySelector("#cref").onclick=()=>refazer&&refazer();
+  el.querySelector("#cjson").onclick=()=>baixarArq("cnpj-"+d+".json",JSON.stringify(j,null,2),"application/json");
+  el.querySelector("#ccopj").onclick=()=>copiaTexto(JSON.stringify(j,null,2),"JSON copiado.");
+  el.querySelector("#ccsv").onclick=()=>{
+    const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+    baixarArq("cnpj-"+d+".csv","﻿"+["campo;valor"].concat(todos.map(([k,val])=>q(rotuloCampo(k))+";"+q(val))).join("\r\n"),"text/csv;charset=utf-8");
+  };
 }
 
 /* ===================== veículos e máquinas ===================== */
@@ -1102,6 +1351,7 @@ function telaEmpresa(v){
     <div class="card"><h2>Identificação</h2>
       ${campo("nome","Nome da oficina")}${campo("razao_social","Razão social")}
       <div class="grid2">${campo("cnpj","CNPJ",'inputmode="numeric"')}${campo("ie","Inscrição estadual")}</div>
+      ${btnBuscaCnpj("e_rf","e_rfmsg","Com o CNPJ, preenche razão social, endereço e contato.")}
     </div>
     <div class="card"><h2>Contato</h2>
       <div class="grid2">${campo("telefone","Telefone",'inputmode="tel"')}${campo("whatsapp","WhatsApp",'inputmode="tel"')}</div>
@@ -1116,6 +1366,7 @@ function telaEmpresa(v){
     </div>
     <div class="actbar" style="margin-top:16px"><button class="btn primary" id="salvar">Salvar</button></div>`;
   ligaCep(v,"e");
+  ligaBuscaCnpj(v,"#e_cnpj","#e_rf","#e_rfmsg",(r,set)=>set("#e_nome",r.fantasia||r.razao)+set("#e_razao_social",r.razao)+set("#e_ie",r.ie)+set("#e_telefone",r.tel||r.celular)+set("#e_whatsapp",r.celular)+set("#e_email",r.email)+set("#e_cep",fmtCep(r.cep))+set("#e_endereco",r.endereco)+set("#e_numero",r.numero)+set("#e_complemento",r.complemento)+set("#e_bairro",r.bairro)+set("#e_cidade",r.cidade)+set("#e_uf",r.uf));
   v.querySelector("#salvar2").onclick=()=>v.querySelector("#salvar").click();
   v.querySelector("#salvar").onclick=async()=>{
     const g=k=>v.querySelector("#e_"+k).value.trim();
@@ -1862,12 +2113,13 @@ function telaFornecedores(v){
   v.querySelector("#novo").onclick=()=>formFornecedor(null,desenha);
   desenha();
 }
-function formFornecedor(f,depois,aoSalvar){
-  const o=f||{nome:"",doc:"",contato:"",tel:"",whatsapp:"",email:"",cidade:"",obs:"",ativo:true};
+function formFornecedor(f,depois,aoSalvar,pre){
+  const o=f||Object.assign({nome:"",doc:"",contato:"",tel:"",whatsapp:"",email:"",cidade:"",obs:"",ativo:true},pre||{});
   const campo=(id,rot,k,extra)=>`<div class="f"><label for="${id}">${rot}</label><input id="${id}" value="${esc(o[k]||"")}" ${extra||""}></div>`;
   sheet(`<h2>${f?"Editar fornecedor":"Novo fornecedor"}</h2>
     ${campo("fn","Nome do fornecedor","nome",'placeholder="Ex.: Super Soldas"')}
     <div class="grid2">${campo("fd","CNPJ ou CPF","doc",'inputmode="numeric"')}${campo("fc","Cidade","cidade")}</div>
+    ${btnBuscaCnpj("frf","frfmsg","Com o CNPJ, preenche nome, cidade e contato.")}
     ${campo("fct","Pessoa de contato (vendedor)","contato")}
     <div class="grid2">${campo("fw","WhatsApp","whatsapp",'inputmode="tel"')}${campo("ft","Telefone","tel",'inputmode="tel"')}</div>
     ${campo("fe","E-mail","email",'type="email"')}
@@ -1877,6 +2129,7 @@ function formFornecedor(f,depois,aoSalvar){
     <div class="actbar" style="margin-top:8px"><button class="btn primary" id="fs">Salvar</button>${f&&hrefWpp(o.whatsapp||o.tel)?`<a class="btn sec" target="_blank" rel="noopener" href="${hrefWpp(o.whatsapp||o.tel)}">${IC("message-circle","sm")} WhatsApp</a>`:""}${f?'<button class="btn danger" id="fx">Excluir</button>':""}<button class="btn sec" id="fcn">Cancelar</button></div>`,d=>{
     const msg=t=>{d.querySelector("#fm").innerHTML=`<div class="msg err">${esc(t)}</div>`;};
     d.querySelector("#fcn").onclick=closeSheet;
+    ligaBuscaCnpj(d,"#fd","#frf","#frfmsg",(r,set)=>set("#fn",r.fantasia||r.razao)+set("#fc",r.cidade)+set("#fw",r.celular)+set("#ft",r.tel)+set("#fe",r.email));
     d.querySelector("#fs").onclick=async()=>{
       const g=id=>d.querySelector(id).value.trim();
       if(!g("#fn"))return msg("Digite o nome do fornecedor.");
