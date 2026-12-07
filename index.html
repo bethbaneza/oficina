@@ -162,6 +162,14 @@ td{padding:10px 12px;border-top:1px solid var(--n-100);vertical-align:top}
 .scrim{position:fixed;inset:0;background:rgba(0,11,33,.6);backdrop-filter:blur(3px);z-index:20;display:grid;place-items:end center}
 .sheet{background:var(--white);border-radius:28px 28px 0 0;width:100%;max-width:560px;padding:22px 20px calc(22px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
 .sheet h2{font-size:19px;margin-bottom:8px}
+/* dados para a nota: um campo por linha, com botão de copiar */
+.dnh{font-size:14px;margin:18px 0 4px;color:var(--blue-700)}
+.dnit{margin:10px 0 2px;font:600 11px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--n-500)}
+.dn{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--n-100)}
+.dn>div{flex:1;min-width:0}
+.dn span{display:block;font-size:11.5px;color:var(--n-500)}
+.dn b{display:block;font-size:14px;font-weight:600;color:var(--navy-900);overflow-wrap:anywhere}
+.dn button{flex:none;min-width:94px}
 .sheet p{margin:0 0 16px;color:var(--n-500)}
 .toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 20px);transform:translateX(-50%);background:var(--navy-900);color:var(--white);padding:12px 18px;border-radius:14px;font:500 13.5px var(--font);z-index:30;max-width:90vw;text-align:center}
 .loading{min-height:100vh;display:grid;place-items:center;background:var(--grad-pool)}
@@ -1621,6 +1629,45 @@ function docEtiqueta(o,c,pos=0){
   return `<div class="pet" style="margin:${10+Math.floor(pos/2)*55}mm 0 0 ${10+(pos%2)*100}mm"><img src="assets/logo-radiadores.jpg" alt="Banheza Radiadores"><div class="t"><div class="a">${esc(nomeEmpresa())}</div><div class="b">${esc(fmtNumOS(o.numero))}</div><div class="c">${esc(c?nomeCli(c):"")}</div><div class="d">${esc(o.veiculo_desc||"")}</div>${o.defeito?`<div class="d">${esc(o.defeito.length>70?o.defeito.slice(0,70)+"…":o.defeito)}</div>`:""}<div class="e">Entrada ${esc(dataBR(o.entrada_em))}</div></div></div>`;
 }
 
+/* ---------- dados para a nota: para copiar e colar num emissor de fora (NFS-e do governo etc.) ---------- */
+function dadosNota({ref,veiculo,data,desconto,itens,cliente:c,nomeAvulso}){
+  const copias=[];
+  const linha=(rot,mostra,copia)=>mostra?`<div class="dn"><div><span>${esc(rot)}</span><b>${esc(mostra)}</b></div><button class="btn sec sm" type="button" data-c="${copias.push(String(copia||mostra))-1}" aria-label="Copiar ${esc(rot.toLowerCase())}">Copiar</button></div>`:"";
+  const dinheiro=(rot,n)=>linha(rot,brl(n),money(n).replace(/\./g,""));   // copia sem "R$" e sem ponto de milhar
+  const its=itens.filter(i=>String(i.descricao).trim()&&(+i.qtd)*(+i.preco_unit)>0);
+  const serv=its.filter(i=>i.tipo!=="produto"),pecas=its.filter(i=>i.tipo==="produto");
+  /* o desconto é dividido entre serviços e peças na proporção de cada um */
+  const bruto=totalItens(its),desc=Math.min(r2(+desconto||0),bruto);
+  const descServ=bruto>0?r2(desc*totalItens(serv)/bruto):0,descPec=r2(desc-descServ);
+
+  let h=`<h2>Dados para a nota</h2><p>Toque em <b>Copiar</b> e cole no emissor.</p><h3 class="dnh">Cliente</h3>`;
+  if(c){
+    const tel=c.celular||c.tel||"";
+    h+=linha("CPF / CNPJ",c.doc?fmtDoc(c.doc):"",dig(c.doc||""))+linha("Nome / razão social",c.razao)+linha("Inscrição estadual",c.ie)
+      +linha("E-mail",c.email)+linha("Telefone",tel?fmtTel(tel):"",dig(tel))+linha("CEP",c.cep?fmtCep(c.cep):"",dig(c.cep||""))
+      +linha("Endereço",c.endereco)+linha("Número",c.numero)+linha("Complemento",c.complemento)+linha("Bairro",c.bairro)
+      +linha("Cidade / UF",[c.cidade,c.uf].filter(Boolean).join("/"),c.cidade);
+    if(!c.doc)h+=`<div class="msg err">Este cliente está sem CPF/CNPJ no cadastro.</div>`;
+  }else h+=linha("Nome",nomeAvulso)+`<p>Sem cliente cadastrado: não há CPF/CNPJ para copiar.</p>`;
+
+  if(serv.length){
+    const texto=serv.map(i=>(+i.qtd!==1?fmtQtd(i.qtd)+"x ":"")+String(i.descricao).trim()).join("; ")+". "+ref+(veiculo?" - "+veiculo:"")+".";
+    h+=`<h3 class="dnh">Nota de serviço</h3>`+linha("Descrição do serviço",texto)+dinheiro("Valor do serviço",r2(totalItens(serv)-descServ))+linha("Data do serviço",data);
+  }
+  if(pecas.length){
+    h+=`<h3 class="dnh">Nota de ${serv.length?"peças":"venda"}</h3>`+pecas.map((i,n)=>{
+      const p=i.produto_id&&prodPorId(i.produto_id);
+      return `<p class="dnit">Item ${n+1}</p>`+linha("Descrição",String(i.descricao).trim())+linha("Quantidade",fmtQtd(i.qtd))+dinheiro("Valor unitário",i.preco_unit)+linha("NCM",p&&p.ncm);
+    }).join("")+`<p class="dnit">Fechamento</p>`+(descPec>0?dinheiro("Desconto",descPec):"")+dinheiro("Total "+(serv.length?"das peças":"da venda"),r2(totalItens(pecas)-descPec));
+  }
+  if(!its.length)h+=`<div class="msg err">Não há itens com valor para colocar na nota.</div>`;
+
+  sheet(h+`<div class="actbar"><button class="btn sec" type="button" id="dnx">Fechar</button></div>`,d=>{
+    d.querySelector("#dnx").onclick=closeSheet;
+    d.querySelectorAll("[data-c]").forEach(b=>b.onclick=async()=>{await copiaTexto(copias[+b.dataset.c],"Copiado.");b.textContent="Copiado ✓";});
+  });
+}
+
 /* ---------- tela da ordem de serviço ---------- */
 async function telaOrdem(v,arg){
   const[idRaw,qs]=String(arg).split("?");
@@ -1650,7 +1697,7 @@ async function telaOrdem(v,arg){
   let cliId=o.cliente_id;
   const cli=()=>cliPorId(cliId);
   v.innerHTML=`<div class="ph"><div class="row"><a class="iconbtn" href="#/os" aria-label="Voltar">${IC("arrow-left")}</a><div><p class="eyebrow" style="margin:0 0 4px" id="eyb"></p><h1 id="h1"></h1></div></div>
-      <div class="actbar"><button class="btn primary" id="salvar2" type="button">Salvar</button><button class="btn sec" id="imp" type="button">${IC("printer","sm")} Imprimir</button><button class="btn sec" id="etq" type="button">${IC("tag","sm")} Etiqueta</button></div></div>
+      <div class="actbar"><button class="btn primary" id="salvar2" type="button">Salvar</button><button class="btn sec" id="imp" type="button">${IC("printer","sm")} Imprimir</button><button class="btn sec" id="etq" type="button">${IC("tag","sm")} Etiqueta</button><button class="btn sec" id="dnf" type="button">${IC("file-text","sm")} Dados para a nota</button></div></div>
     <div id="msg"></div><div id="banner"></div>
     <div class="formgrid">
       <div class="card"><h2>Cliente e equipamento</h2>
@@ -1908,6 +1955,7 @@ async function telaOrdem(v,arg){
   const dadosDoc=()=>{lerForm();const sub=totalItens(itens);const x={...o};if(semCobr)x.desconto=sub;x.total=r2(Math.max(0,sub-(+x.desconto||0)));return x;};
   q("#imp").onclick=async()=>{if(!o.id){const r=await depoisSalvar(null,"Ordem salva.");if(!r)return;}imprimir(docOS(dadosDoc(),cli(),itens),"size:A4;margin:12mm");};
   q("#etq").onclick=async()=>{if(!o.id){const r=await depoisSalvar(null,"Ordem salva.");if(!r)return;}escolheEtiqueta(dadosDoc(),cli());};
+  q("#dnf").onclick=()=>{const x=dadosDoc();dadosNota({ref:x.numero?"Ordem de serviço "+fmtNumOS(x.numero):"Ordem de serviço",veiculo:x.veiculo_desc,data:fmtData(x.entregue_em||x.pronto_em||new Date()),desconto:x.desconto,itens,cliente:cli()});};
   const ex=q("#excluir");
   ex&&(ex.onclick=()=>confirma("Excluir esta ordem de serviço?","Os itens dela também serão apagados e isso não pode ser desfeito. Se o serviço foi cancelado, é melhor mudar a situação para Cancelado.","Excluir",async()=>{
     const eDev=await sincronizaEstoqueOS(o.id,o.numero,"cancelado",[]);   // devolve ao estoque as peças que já tinham sido baixadas
@@ -2411,13 +2459,15 @@ async function telaVenda(v,arg){
   if(location.hash.indexOf(idRaw)<0)return;
   if(error){v.innerHTML=`<div class="msg err">${esc(erroBanco(error))}</div><a class="btn sec" href="#/vendas">Voltar</a>`;return;}
   const its=(data||[]).map(i=>({...i,qtd:+i.qtd,preco_unit:+i.preco_unit}));
-  v.innerHTML=`<div class="ph"><div class="row"><a class="iconbtn" href="#/vendas" aria-label="Voltar">${IC("arrow-left")}</a><div><p class="eyebrow" style="margin:0 0 4px">Balcão</p><h1>Venda ${esc(fmtNumOS(x.numero))}</h1></div></div><div class="actbar"><button class="btn sec" id="imp">${IC("printer","sm")} Imprimir recibo</button></div></div>
+  v.innerHTML=`<div class="ph"><div class="row"><a class="iconbtn" href="#/vendas" aria-label="Voltar">${IC("arrow-left")}</a><div><p class="eyebrow" style="margin:0 0 4px">Balcão</p><h1>Venda ${esc(fmtNumOS(x.numero))}</h1></div></div><div class="actbar"><button class="btn sec" id="imp">${IC("printer","sm")} Imprimir recibo</button>${x.status==="concluida"?`<button class="btn sec" id="dnf">${IC("file-text","sm")} Dados para a nota</button>`:""}</div></div>
     ${x.status==="cancelada"?'<div class="msg err">Venda cancelada. As peças voltaram para o estoque.</div>':""}
     <div class="formgrid"><div class="card"><h2>Dados</h2><p style="margin:0 0 6px"><b>Cliente:</b> ${esc(x.cliente_nome||"Cliente do balcão")}</p><p style="margin:0 0 6px"><b>Data:</b> ${esc(dataBR(x.data))}</p><p style="margin:0 0 6px"><b>Pagamento:</b> ${esc(x.forma_pgto||"—")} · ${x.pago?"pago":"a receber"+esc(txtVenc(x))}</p>${x.obs?`<p style="margin:0">${esc(x.obs)}</p>`:""}
         <div class="actbar" style="margin-top:12px">${x.status==="concluida"&&!x.pago?'<button class="btn primary" id="recebi">Marcar como recebida</button>':""}${x.status==="concluida"&&!x.pago&&S.vencOk?`<button class="btn sec" id="venc">${x.vencimento?"Alterar vencimento":"Informar vencimento"}</button>`:""}${x.status==="concluida"?'<button class="btn danger" id="canc">Cancelar venda</button>':""}</div>
         ${x.status==="concluida"&&!S.fiscalErro&&its.some(i=>i.produto_id)?(()=>{const n=notaDe("nfe","venda",x.id);return n?`<p style="margin:12px 0 0">NF-e: <span class="badge ${SIT_NOTA[n.situacao][1]}">${SIT_NOTA[n.situacao][0]}</span>${n.numero?" · nº "+esc(n.numero):""} <a href="#/fiscal">Ver</a></p>`:`<div class="actbar" style="margin-top:12px"><button class="btn sec" id="nfe">${IC("file-text","sm")} Criar NF-e (Bling)</button></div>`;})():""}</div>
       <div class="card span2"><h2>Itens</h2><div class="tblwrap"><table><thead><tr><th>Descrição</th><th style="text-align:right">Qtd</th><th style="text-align:right">Preço un.</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>${its.map(i=>`<tr><td>${esc(i.descricao)}</td><td style="text-align:right">${esc(fmtQtd(i.qtd))}</td><td style="text-align:right">${esc(money(i.preco_unit))}</td><td style="text-align:right">${esc(money(r2(i.qtd*i.preco_unit)))}</td></tr>`).join("")}</tbody><tfoot>${+x.desconto>0?`<tr><td colspan="3" style="text-align:right">Desconto</td><td style="text-align:right">-${esc(money(x.desconto))}</td></tr>`:""}<tr><td colspan="3" style="text-align:right"><b>Total</b></td><td style="text-align:right"><b>${esc(brl(x.total))}</b></td></tr></tfoot></table></div></div></div>`;
   v.querySelector("#imp").onclick=()=>imprimir(docVenda(x,its,x.cliente_id?cliPorId(x.cliente_id):null),"size:A4;margin:12mm");
+  const dn=v.querySelector("#dnf");
+  dn&&(dn.onclick=()=>dadosNota({ref:"Venda "+fmtNumOS(x.numero),data:dataBR(x.data),desconto:x.desconto,itens:its.map(i=>({...i,tipo:"produto"})),cliente:x.cliente_id?cliPorId(x.cliente_id):null,nomeAvulso:x.cliente_nome}));
   const rc=v.querySelector("#recebi");
   rc&&(rc.onclick=async()=>{const{data:d2,error:e2}=await supa.from("of_vendas").update({pago:true,pago_em:hojeISO()}).eq("id",x.id).select().single();if(e2)return toast(erroBanco(e2));Object.assign(x,d2);toast("Venda marcada como recebida.");telaVenda(v,arg);});
   const bv=v.querySelector("#venc");bv&&(bv.onclick=()=>editaVencimento("of_vendas",x,()=>telaVenda(v,arg)));

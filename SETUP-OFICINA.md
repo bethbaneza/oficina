@@ -119,6 +119,11 @@ No app, menu **Painel, DRE e balanço** (ou o botão **Painel do mês** na tela 
 
 São demonstrativos gerenciais, para acompanhar a oficina. Não substituem a contabilidade.
 
+### 1l. Dados para a nota (sem Bling)
+
+Não precisa rodar nada. Na ordem de serviço ou na venda, toque em **Dados para a nota**: aparecem os dados do
+cliente, a descrição e o valor, cada um com um botão **Copiar**, para colar no emissor de nota do governo.
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:
