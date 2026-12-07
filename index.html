@@ -1225,6 +1225,9 @@ let FP={q:"",cat:"",mont:"",linha:"",est:"",lim:100};
 const CAT_PRIM=["Caixas","Defletores","Hélices","Suportes e torneirinhas","Conexões e adaptadores"];   // aparecem primeiro na lista
 const rankCat=c=>{const i=CAT_PRIM.indexOf(c);return i<0?99:i;};
 const repete=p=>!p.aplicacao||semAcento(p.nome).includes(semAcento(p.aplicacao));
+/* matéria-prima: material de uso da oficina; entra em compras e estoque, mas não aparece para vender */
+const CAT_MP="Matéria-prima";
+const ehMP=p=>/^\s*mat[eé]ria[\s-]*prima\s*$/i.test((p&&p.categoria)||"");
 function opcoesProd(campo,atual,rotulo){
   const m=new Map();S.produtos.forEach(p=>{const v=p[campo];if(v)m.set(v,(m.get(v)||0)+1);});
   return `<option value="">${esc(rotulo)}</option>`+[...m.entries()].sort((a,b)=>COL.compare(a[0],b[0])).map(([v,n])=>`<option value="${esc(v)}" ${v===atual?"selected":""}>${esc(v)} (${n})</option>`).join("");
@@ -1254,7 +1257,7 @@ function telaProdutos(v){
       return;
     }
     const mostra=lista.slice(0,FP.lim);
-    const bd=p=>[nomeLinha(p.linha)&&`<span class="badge azul">${nomeLinha(p.linha)}</span>`,p.importado&&'<span class="badge">Importado</span>',p.ativo===false&&'<span class="badge">Inativo</span>'].filter(Boolean).join(" ");
+    const bd=p=>[nomeLinha(p.linha)&&`<span class="badge azul">${nomeLinha(p.linha)}</span>`,p.importado&&'<span class="badge">Importado</span>',ehMP(p)&&'<span class="badge warn">Matéria-prima</span>',p.ativo===false&&'<span class="badge">Inativo</span>'].filter(Boolean).join(" ");
     const est=p=>{const baixo=+p.estoque_minimo>0&&+p.estoque<+p.estoque_minimo;return `<span class="${baixo?"badge warn":""}">${esc(fmtQtd(p.estoque))} ${esc(p.unidade||"un")}</span>`;};
     const mob=`<div class="list only-mob">${mostra.map(p=>`<div class="item" data-p="${esc(p.id)}">${miniFoto(p)||`<span class="avatar">${IC("package")}</span>`}<div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([p.cod_fornecedor&&"Cód. "+p.cod_fornecedor,p.medidas,p.montadora].filter(Boolean).join(" · "))}</div><div class="badges">${bd(p)}</div></div><div style="text-align:right;font-size:13px">${est(p)}<div class="sub">${esc(brl(p.preco_venda))}</div></div></div>`).join("")}</div>`;
     const desk=`<div class="tblwrap only-desk"><table class="tbl-click"><thead><tr><th style="width:70px"></th><th>Cód. fornecedor</th><th>Produto</th><th>Categoria</th><th>Medidas</th><th>Estoque</th><th>Preço de venda</th></tr></thead><tbody>${mostra.map(p=>`<tr data-p="${esc(p.id)}"><td>${miniFoto(p)}</td><td><span class="cod">${esc(p.cod_fornecedor||"—")}</span></td><td><b>${esc(p.nome)}</b>${repete(p)?"":`<div class="sub">${esc(p.aplicacao.length>90?p.aplicacao.slice(0,88)+"…":p.aplicacao)}</div>`}<div class="badges">${bd(p)}</div></td><td>${esc(p.categoria)}</td><td style="white-space:nowrap">${esc(p.medidas||"—")}</td><td style="white-space:nowrap">${est(p)}</td><td style="white-space:nowrap">${esc(brl(p.preco_venda))}</td></tr>`).join("")}</tbody></table></div>`;
@@ -1290,12 +1293,20 @@ function formProduto(p,depois){
     <div class="grid3"><div class="f"><label for="pcm">Comprimento (mm)</label><input id="pcm" inputmode="decimal" value="${esc(mv(o.comprimento_mm))}"></div><div class="f"><label for="plg">Largura (mm)</label><input id="plg" inputmode="decimal" value="${esc(mv(o.largura_mm))}"></div><div class="f"><label for="pu">Unidade</label><select id="pu">${UNIDADES.map(([k,n])=>`<option value="${k}" ${o.unidade===k?"selected":""}>${k} — ${n}</option>`).join("")}</select></div></div>
     <div class="grid2"><div class="f"><label for="pe">Estoque atual</label><input id="pe" inputmode="decimal" value="${esc(mv(o.estoque))}">${S.estoqueErro?"":'<span class="hint">Se mudar aqui, fica registrado um ajuste no histórico.</span>'}</div><div class="f"><label for="pem">Estoque mínimo (aviso)</label><input id="pem" inputmode="decimal" value="${esc(mv(o.estoque_minimo))}"></div></div>
     <div class="grid2"><div class="f"><label for="pcu">Preço de custo (R$)</label><input id="pcu" inputmode="decimal" value="${esc(mv(o.preco_custo))}"></div><div class="f"><label for="pv">Preço de venda (R$)</label><input id="pv" inputmode="decimal" value="${esc(mv(o.preco_venda))}"></div></div>
+    <label class="chk"><input type="checkbox" id="pmp" ${ehMP(o)?"checked":""}> Matéria-prima (uso da oficina, não é para venda)</label>
     <div class="f"><label for="po">Observações</label><textarea id="po">${esc(o.obs)}</textarea></div>
     <label class="chk"><input type="checkbox" id="pat" ${o.ativo!==false?"checked":""}> Produto ativo</label>
     <div id="pmsg"></div>
     <div class="actbar" style="margin-top:8px"><button class="btn primary" id="ps">Salvar</button>${p?'<button class="btn danger" id="px">Excluir</button>':""}<button class="btn sec" id="pcn">Cancelar</button></div>`,d=>{
     const msg=t=>{d.querySelector("#pmsg").innerHTML=`<div class="msg err">${esc(t)}</div>`;};
     d.querySelector("#pcn").onclick=closeSheet;
+    const mp=d.querySelector("#pmp"),cat=d.querySelector("#pg"),venda=d.querySelector("#pv");
+    const aplicaMP=()=>{
+      cat.readOnly=venda.disabled=mp.checked;
+      if(mp.checked){cat.value=CAT_MP;venda.value="";}
+      else if(ehMP({categoria:cat.value})){cat.value=ehMP(o)?"":o.categoria;venda.value=mv(o.preco_venda);}
+    };
+    mp.onchange=aplicaMP;if(mp.checked)aplicaMP();
     d.querySelector("#ps").onclick=async()=>{
       const g=id=>d.querySelector(id).value.trim();
       if(!g("#pn"))return msg("Digite o nome do produto.");
@@ -1305,6 +1316,7 @@ function formProduto(p,depois){
       if(/^\s*-/.test(rawE)){const t=parseMoney(rawE.replace(/^\s*-/,""));if(t==null||Number.isNaN(t))throw new Error("Confira o estoque atual: use apenas números, como 12,50.");est=-t;}else est=num("#pe","o estoque atual");min=num("#pem","o estoque mínimo");cu=num("#pcu","o preço de custo");pv=num("#pv","o preço de venda");cm=num("#pcm","o comprimento");lg=num("#plg","a largura");}catch(e){return msg(e.message);}
       const medidas=cm!=null&&lg!=null?`${String(cm).replace(".",",")}mm x ${String(lg).replace(".",",")}mm`:(p&&p.comprimento_mm==null&&p.largura_mm==null?o.medidas:"");
       const obj={nome:g("#pn"),fornecedor:g("#pf"),cod_fornecedor:g("#pc")||null,codigo_interno:g("#pi"),localizacao:g("#pl"),categoria:g("#pg"),montadora:g("#pm"),linha:g("#pt"),posicao:g("#pp"),importado:d.querySelector("#pim").checked,aplicacao:g("#pa"),medidas,comprimento_mm:cm,largura_mm:lg,unidade:g("#pu")||"un",estoque:est||0,estoque_minimo:min||0,preco_custo:cu,preco_venda:pv,obs:g("#po"),ativo:d.querySelector("#pat").checked};
+      if(ehMP(obj)){obj.categoria=CAT_MP;obj.preco_venda=null;}
       if(!S.fiscalErro){const nc=dig(g("#pncm"));if(nc&&nc.length!==8)return msg("O NCM tem 8 números. Confira o que foi digitado.");obj.ncm=nc;}
       // com as tabelas de estoque criadas, o saldo só muda por movimento (fica no histórico); sem elas, grava direto como antes
       const viaMov=!S.estoqueErro;const antes=p?(+p.estoque||0):0;
@@ -1697,7 +1709,7 @@ async function telaOrdem(v,arg){
       const des=()=>{
         const t=semAcento(fq).trim();
         if(!t){d.querySelector("#sl").innerHTML='<div class="item"><span class="sub">Digite para buscar entre os '+S.produtos.length.toLocaleString("pt-BR")+' produtos.</span></div>';return;}
-        const l=S.produtos.filter(p=>p.ativo&&t.split(/\s+/).every(w=>p._b.includes(w))).slice(0,40);
+        const l=S.produtos.filter(p=>p.ativo&&!ehMP(p)&&t.split(/\s+/).every(w=>p._b.includes(w))).slice(0,40);
         d.querySelector("#sl").innerHTML=l.map(p=>`<div class="item" data-p="${esc(p.id)}">${miniFoto(p)}<div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([p.cod_fornecedor&&"cód. "+p.cod_fornecedor,p.fornecedor,+p.estoque>0?"estoque "+fmtQtd(p.estoque):""].filter(Boolean).join(" · "))}</div></div><b>${p.preco_venda==null?'<span class="sub">sem preço</span>':esc(brl(p.preco_venda))}</b></div>`).join("")||'<div class="item"><span class="sub">Nada encontrado.</span></div>';
         d.querySelectorAll("#sl [data-p]").forEach(e=>e.onclick=()=>{const p=S.produtos.find(z=>z.id===e.dataset.p);addItem({tipo:"produto",produto_id:p.id,descricao:p.nome+(p.cod_fornecedor?" (cód. "+p.cod_fornecedor+")":""),preco_unit:+p.preco_venda||0});toast("Adicionado: "+p.nome);});
       };
@@ -1986,7 +1998,7 @@ function buscaProdutoSheet(campo,onPick){
     const des=()=>{
       const t=semAcento(fq).trim();
       if(!t){d.querySelector("#sl").innerHTML='<div class="item"><span class="sub">Digite para buscar entre os '+S.produtos.length.toLocaleString("pt-BR")+' produtos.</span></div>';return;}
-      const l=S.produtos.filter(p=>p.ativo!==false&&t.split(/\s+/).every(w=>p._b.includes(w))).slice(0,40);
+      const l=S.produtos.filter(p=>p.ativo!==false&&!(campo==="preco_venda"&&ehMP(p))&&t.split(/\s+/).every(w=>p._b.includes(w))).slice(0,40);
       d.querySelector("#sl").innerHTML=l.map(p=>`<div class="item" data-p="${esc(p.id)}">${miniFoto(p)}<div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([p.cod_fornecedor&&"cód. "+p.cod_fornecedor,p.fornecedor,"estoque "+fmtQtd(p.estoque)].filter(Boolean).join(" · "))}</div></div><b>${p[campo]==null?'<span class="sub">sem preço</span>':esc(brl(p[campo]))}</b></div>`).join("")||'<div class="item"><span class="sub">Nada encontrado.</span></div>';
       d.querySelectorAll("#sl [data-p]").forEach(e=>e.onclick=()=>{const p=prodPorId(e.dataset.p);onPick(p);toast("Adicionado: "+p.nome);});
     };

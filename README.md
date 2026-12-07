@@ -24,5 +24,7 @@ Sistema de gestão da **Radiadores Banheza** (linha leve e linha pesada).
   (lista em `fotos-produtos/indice.json`); aparecem sozinhas nos produtos pelo código do fornecedor.
 - Documentos impressos (ordem de serviço/orçamento, recibo, consulta CNPJ e relatório) com a logo e as cores da
   marca; o relatório tem o botão "Imprimir / PDF" (`assets/logo-radiadores.jpg`).
+- Matéria-prima: material de uso da oficina (caixinha no cadastro do produto); fica em compras e estoque, mas não
+  aparece para vender no balcão nem nas ordens de serviço.
 
 Instalação: veja [SETUP-OFICINA.md](SETUP-OFICINA.md).
