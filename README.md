@@ -28,5 +28,6 @@ Sistema de gestão da **Radiadores Banheza** (linha leve e linha pesada).
   aparece para vender no balcão nem nas ordens de serviço.
 - Meu número: numeração própria dos produtos, automática e imutável, separada do código do fornecedor
   (`supabase-oficina-numeracao.sql`).
+- Painel do mês, DRE e balanço gerenciais, com impressão em PDF (`supabase-oficina-resultados.sql`).
 
 Instalação: veja [SETUP-OFICINA.md](SETUP-OFICINA.md).

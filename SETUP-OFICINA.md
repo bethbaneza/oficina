@@ -107,6 +107,18 @@ e não é reaproveitado. O código do fornecedor continua separado, então dois 
 Rode `supabase-oficina-vencimento.sql` (SQL Editor → New query → cole → Run). Deve aparecer **1 linha "ok"**.
 Ao escolher **Boleto / a prazo**, o app pede a data de vencimento, e o Financeiro avisa o que está vencido.
 
+### 1k. Painel do mês, DRE e balanço
+
+Rode `supabase-oficina-resultados.sql` (SQL Editor → New query → cole → Run). Devem aparecer **3 linhas "ok"**.
+No app, menu **Painel, DRE e balanço** (ou o botão **Painel do mês** na tela Início):
+- **Painel**: faturamento do mês, ordens entregues, vendas de balcão, últimos 12 meses e ordens em andamento.
+- **DRE**: receitas, impostos, custo das peças, despesas e resultado do mês, do mês anterior e do ano.
+  Ordens contam na data da entrega e despesas na data do vencimento, pagas ou não.
+- **Balanço**: posição de hoje. Informe o **saldo de caixa e bancos**, os **bens** e os **empréstimos**; o restante
+  (contas a receber, estoque, contas a pagar) o app calcula.
+
+São demonstrativos gerenciais, para acompanhar a oficina. Não substituem a contabilidade.
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:
