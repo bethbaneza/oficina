@@ -638,7 +638,7 @@ function telaInicio(v){
   const empOk=!!(e.nome&&(e.cnpj||e.telefone||e.whatsapp));
   const servOk=S.servicos.some(s=>s.preco_leve!=null||s.preco_pesada!=null);
   const passos=[
-    ["#/empresa",empOk,"Dados da empresa","Nome, CNPJ, telefone e termo de garantia que vão nos documentos."],
+    ["#/empresa",empOk,"Dados da empresa","Nome, CNPJ e telefone que vão nos documentos."],
     ["#/servicos",servOk,"Serviços e preços","Cadastre o que a oficina faz, com o preço da linha leve e da linha pesada."],
     ["#/clientes",S.clientes.length>0,"Clientes","Cadastre à mão ou importe uma planilha."],
     ["#/backup",!!ult,"Primeiro backup","Baixe uma cópia dos seus dados. O ideal é repetir uma vez por mês."]
@@ -1412,6 +1412,7 @@ function telaEmpresa(v){
     </div>
     <div class="card"><h2>Endereço</h2>${cardEndereco("e",e)}</div>
     <div class="card"><h2>Garantia e documentos</h2>
+      <p style="margin:0 0 10px;color:var(--n-600)">A garantia é só para o seu controle: não sai nos documentos impressos.</p>
       <div class="f"><label for="e_garantia_dias">Garantia padrão (dias)</label><input id="e_garantia_dias" inputmode="numeric" value="${esc(e.garantia_dias==null?90:e.garantia_dias)}"></div>
       <div class="f"><label for="e_termo_garantia">Termo de garantia</label><textarea id="e_termo_garantia" placeholder="Ex.: A garantia cobre defeitos do serviço executado e não cobre mau uso, superaquecimento do motor, uso de aditivo inadequado ou violação do lacre.">${esc(e.termo_garantia)}</textarea></div>
       <div class="f"><label for="e_rodape">Rodapé dos documentos</label><textarea id="e_rodape" placeholder="Ex.: Obrigado pela preferência! Horário: seg a sex, 8h às 18h.">${esc(e.rodape)}</textarea></div>
@@ -1548,13 +1549,12 @@ function docOS(o,c,itens){
     <div class="ph1">${logoDoc()}<div class="pinfo"><div class="emp">${esc(e.nome||nomeEmpresa())}</div>${e.razao_social?`<div>${esc(e.razao_social)}</div>`:""}<div>${esc([e.cnpj&&"CNPJ "+fmtDoc(e.cnpj),e.telefone||e.whatsapp].filter(Boolean).join(" · "))}</div><div>${esc(end)}</div></div>
       <div class="num"><div class="t">${orc?"ORÇAMENTO":"ORDEM DE SERVIÇO"}</div><div class="n">${esc(fmtNumOS(o.numero))}</div><div>Entrada: ${esc(dataBR(o.entrada_em))}</div>${o.prazo_em?`<div>Prazo: ${esc(dataBR(o.prazo_em))}</div>`:""}</div></div>
     <div class="bx"><b>Cliente:</b> ${esc(c?c.razao:"")}${c&&c.doc?` · ${esc(fmtDoc(c.doc))}`:""}<br>${esc([c&&fmtTel(c.celular||c.tel),cEnd].filter(Boolean).join(" · "))}</div>
-    <div class="bx"><b>Veículo / equipamento:</b> ${esc(o.veiculo_desc||"—")} · Linha ${esc(nomeLinha(o.linha).toLowerCase())}${o.tipo==="retorno"?" · <b>RETORNO EM GARANTIA</b>":""}</div>
+    <div class="bx"><b>Veículo / equipamento:</b> ${esc(o.veiculo_desc||"—")} · Linha ${esc(nomeLinha(o.linha).toLowerCase())}</div>
     ${o.defeito?`<div class="bx"><b>Defeito relatado:</b> ${esc(o.defeito)}</div>`:""}
     ${o.condicao?`<div class="bx"><b>Condição na entrada:</b> ${esc(o.condicao)}</div>`:""}
     ${o.diagnostico?`<div class="bx"><b>Diagnóstico:</b> ${esc(o.diagnostico)}</div>`:""}
     <table class="pt"><thead><tr><th>Descrição</th><th style="width:60px;text-align:right">Qtd</th><th style="width:90px;text-align:right">Unitário</th><th style="width:100px;text-align:right">Total</th></tr></thead><tbody>${lin.map(i=>`<tr><td>${esc(i.descricao)}</td><td style="text-align:right">${esc(fmtQtd(i.qtd))}</td><td style="text-align:right">${esc(money(i.preco_unit))}</td><td style="text-align:right">${esc(money(r2(i.qtd*i.preco_unit)))}</td></tr>`).join("")||'<tr><td colspan="4" style="text-align:center;color:#666">Itens a combinar após análise.</td></tr>'}</tbody>
       <tfoot>${desc>0?`<tr><td colspan="3" style="text-align:right">Subtotal</td><td style="text-align:right">${esc(money(sub))}</td></tr><tr><td colspan="3" style="text-align:right">Desconto</td><td style="text-align:right">-${esc(money(desc))}</td></tr>`:""}<tr class="tt"><td colspan="3" style="text-align:right">TOTAL</td><td style="text-align:right">R$ ${esc(money(total))}</td></tr></tfoot></table>
-    ${+o.garantia_dias>0||e.termo_garantia?`<div class="bx sm"><b>Garantia:</b> ${+o.garantia_dias>0?esc(o.garantia_dias)+" dias a partir da entrega. ":""}${esc(e.termo_garantia||"")}</div>`:""}
     ${orc?`<div class="bx sm">Orçamento válido por 7 dias. O serviço só começa após a aprovação do cliente.</div>`:""}
     <div class="ass"><div><span></span>${orc?"De acordo / aprovo o orçamento":"Autorizo o serviço"}</div><div><span></span>Recebi o equipamento ${o.status==="entregue"?"(retirada)":"(entrega)"}</div></div>
     ${e.rodape?`<div class="rod">${esc(e.rodape)}</div>`:""}</div>`;
