@@ -1513,7 +1513,6 @@ function msgOrcamento(o,c,itens){
   if(+o.desconto>0)L.push("","Desconto: -"+brl(o.desconto));
   L.push("",`*Total: ${brl(o.total)}*`);
   if(o.prazo_em)L.push(`Prazo previsto: ${dataBR(o.prazo_em)}`);
-  if(+o.garantia_dias>0)L.push(`Garantia de ${o.garantia_dias} dias após a entrega.`);
   L.push("","Para aprovar, é só responder esta mensagem com *APROVADO*. Qualquer dúvida, estamos à disposição!");
   return L.join("\n");
 }
@@ -1521,7 +1520,6 @@ function msgPronto(o,c){
   const nome=c&&(c.contato||nomeCli(c));
   const L=[`Olá${nome?", "+nome:""}! Aqui é da ${nomeEmpresa()}.`,"",`Seu serviço ${fmtNumOS(o.numero)}${o.veiculo_desc?" ("+o.veiculo_desc+")":""} está *pronto para retirada*.`];
   if(+o.total>0)L.push(`Total: ${brl(o.total)}`);
-  if(+o.garantia_dias>0)L.push(`Garantia: ${o.garantia_dias} dias a partir da entrega.`);
   L.push("","Aguardamos você!");
   return L.join("\n");
 }
