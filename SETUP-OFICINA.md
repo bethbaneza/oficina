@@ -140,6 +140,14 @@ Em **Faturamento MEI → Fora da oficina → Adicionar**, informe o valor por m�
 descontado do limite que sobra para a oficina e entra no relatório mensal do MEI (que é do CNPJ inteiro), mas
 não aparece na DRE, no Financeiro nem nos relatórios da oficina.
 
+### 1o. Importar a compra pelo XML da nota
+
+Não precisa de SQL. Em **Compras → Registrar compra**, toque em **Importar XML da nota** e escolha o arquivo `.xml`
+que o fornecedor enviou por e-mail. O app preenche fornecedor, data, número, itens, custo (já com frete, IPI e
+desconto) e vencimento. Confira os itens: os produtos desse fornecedor são reconhecidos pelo código e os que não
+existirem são cadastrados quando você tocar em **Salvar compra** (o preço de venda fica para você definir). A mesma
+nota não entra duas vezes. Só o XML é lido: PDF e nota em papel continuam sendo lançados à mão.
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:

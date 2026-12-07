@@ -214,6 +214,10 @@ table.dre tr.grupo td,table.dre tr.total td{font-weight:700}
 table.dre tr.total td{background:var(--n-50)}
 table.dre tr.final td{font-weight:700;background:var(--navy-900);color:#fff!important}
 .kpis4.pn .kpi b{font-size:20px;white-space:nowrap}
+.itinfo{font-size:12px;color:var(--n-500);margin:-2px 0 10px;line-height:1.7}
+.itinfo.ok{color:var(--ok-ink)}.itinfo.novo{color:#6b4600}
+.nanota{display:block;color:var(--n-500)}
+.linkbt{background:none;border:0;padding:4px 6px;font:600 12px var(--font);color:var(--blue-700);text-decoration:underline;cursor:pointer}
 .medidor{height:12px;border-radius:6px;background:#dbe7fb;overflow:hidden;margin:8px 0}
 .medidor i{display:block;height:100%;background:var(--blue-700)}
 .medidor.warn{background:var(--warn-soft)}.medidor.warn i{background:var(--warn)}
@@ -240,7 +244,7 @@ table.dre tr.final td{font-weight:700;background:var(--navy-900);color:#fff!impo
 .dash{display:grid;gap:16px;grid-template-columns:1fr;align-items:start}
 @media (min-width:900px){.dash{grid-template-columns:repeat(2,1fr)}}
 .dash .card{margin:0}
-.formgrid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+.formgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
 @media (min-width:900px){.formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:1500px){.formgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .formgrid .card{margin-bottom:0}
@@ -275,7 +279,7 @@ table.dre tr.final td{font-weight:700;background:var(--navy-900);color:#fff!impo
 .itrow input{height:44px;border-radius:12px;border:1px solid var(--n-300);padding:0 10px;font:400 14.5px var(--font);width:100%;min-width:0;background:var(--white);color:var(--n-700)}
 .itrow input:focus{outline:none;border-color:var(--blue-500);box-shadow:0 0 0 3px rgba(0,144,248,.18)}
 .itrow.ithead{font:600 11px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--n-500);margin-bottom:4px}
-@media (max-width:700px){.itrow{grid-template-columns:1fr 1fr 44px}.itrow .d{grid-column:1/-1}.itrow .sbt{grid-column:1/2;text-align:left!important}.itrow.ithead{display:none}}
+@media (max-width:700px){.itrow{grid-template-columns:1fr 1fr 44px}.itrow .d{grid-column:1/-1}.itrow .sbt{grid-column:1/2;text-align:left!important}.itrow.ithead{display:none}.itrow[data-n] .iconbtn{grid-column:3;grid-row:2}}
 .totbox{margin-top:12px;max-width:360px;margin-left:auto;display:flex;flex-direction:column;gap:8px}
 .totbox .tt{border-top:1px solid var(--n-200);padding-top:8px;font:600 18px var(--display);color:var(--navy-900)}
 #print-root{display:none}
@@ -2151,15 +2155,15 @@ const semTabelasEstoque=v=>{
 };
 
 /* ---------- busca de produto (usada em compras e vendas) ---------- */
-function buscaProdutoSheet(campo,onPick){
+function buscaProdutoSheet(campo,onPick,qual){   // "qual" = nome do item da nota, quando é para escolher um só
   let fq="";
-  sheet(`<h2>Adicionar produto</h2><p>Busque por nome, código do fornecedor ou aplicação. Toque para adicionar; pode escolher vários.</p><div class="search" style="max-width:none"><input id="sq" type="search" placeholder="Ex.: caixa palio, 1234, tampa" aria-label="Buscar produto"></div><div class="list" id="sl" style="max-height:48vh;overflow:auto"></div><div class="actbar" style="margin-top:12px"><button class="btn primary" id="sok">Concluir</button></div>`,d=>{
+  sheet(`<h2>${qual?"Qual produto seu é este?":"Adicionar produto"}</h2><p>${qual?`Na nota: <b>${esc(qual)}</b>. Busque pelo nome ou código e toque no produto.`:"Busque por nome, código do fornecedor ou aplicação. Toque para adicionar; pode escolher vários."}</p><div class="search" style="max-width:none"><input id="sq" type="search" placeholder="Ex.: caixa palio, 1234, tampa" aria-label="Buscar produto"></div><div class="list" id="sl" style="max-height:48vh;overflow:auto"></div><div class="actbar" style="margin-top:12px"><button class="btn ${qual?"sec":"primary"}" id="sok">${qual?"Cancelar":"Concluir"}</button></div>`,d=>{
     const des=()=>{
       const t=semAcento(fq).trim();
       if(!t){d.querySelector("#sl").innerHTML='<div class="item"><span class="sub">Digite para buscar entre os '+S.produtos.length.toLocaleString("pt-BR")+' produtos.</span></div>';return;}
       const l=exatoPrimeiro(S.produtos.filter(p=>p.ativo!==false&&!(campo==="preco_venda"&&ehMP(p))&&t.split(/\s+/).every(w=>p._b.includes(w))),t).slice(0,40);
       d.querySelector("#sl").innerHTML=l.map(p=>`<div class="item" data-p="${esc(p.id)}">${miniFoto(p)}<div class="grow"><div class="t">${esc(p.nome)}</div><div class="d">${esc([meuNum(p),codForn(p),p.fornecedor,"estoque "+fmtQtd(p.estoque)].filter(Boolean).join(" · "))}</div></div><b>${p[campo]==null?'<span class="sub">sem preço</span>':esc(brl(p[campo]))}</b></div>`).join("")||'<div class="item"><span class="sub">Nada encontrado.</span></div>';
-      d.querySelectorAll("#sl [data-p]").forEach(e=>e.onclick=()=>{const p=prodPorId(e.dataset.p);onPick(p);toast("Adicionado: "+p.nome);});
+      d.querySelectorAll("#sl [data-p]").forEach(e=>e.onclick=()=>{const p=prodPorId(e.dataset.p);onPick(p);toast((qual?"Escolhido: ":"Adicionado: ")+p.nome);});
     };
     d.querySelector("#sq").oninput=e=>{fq=e.target.value;des();};d.querySelector("#sok").onclick=closeSheet;des();
     d.querySelector("#sq").focus();
@@ -2171,7 +2175,7 @@ function editorItens(el,itens,cfg){
   const pintaAv=()=>{const a=avisos();el.querySelector("[data-av]").innerHTML=a.length?`<div class="msg warn" style="margin-top:8px">${a.map(esc).join("<br>")}</div>`:"";};
   const add=it=>{itens.push({id:novoId(),produto_id:null,descricao:"",qtd:1,preco_unit:0,...it});desenha();};
   const desenha=()=>{
-    el.querySelector("[data-r]").innerHTML=itens.length?`<div class="itrow ithead"><span>Descrição</span><span>Qtd</span><span>${esc(cfg.rotulo)}</span><span style="text-align:right">Subtotal</span><span></span></div>`+itens.map((i,n)=>`<div class="itrow" data-n="${n}"><input class="d" data-k="descricao" value="${esc(i.descricao)}" placeholder="Descrição do item" aria-label="Descrição"${i.produto_id?" readonly":""}><input data-k="qtd" inputmode="decimal" value="${esc(fmtQtd(i.qtd))}" aria-label="Quantidade"><input data-k="preco_unit" inputmode="decimal" value="${esc(money(i.preco_unit))}" aria-label="${esc(cfg.rotulo)}"><span class="sub sbt" style="text-align:right">${esc(brl(r2((+i.qtd||0)*(+i.preco_unit||0))))}</span><button class="iconbtn" data-del="${n}" type="button" aria-label="Remover item">${IC("x","sm")}</button></div>`).join(""):`<p style="margin:0;color:var(--n-500)">Nenhum item ainda. Toque em "Produto" para adicionar.</p>`;
+    el.querySelector("[data-r]").innerHTML=itens.length?`<div class="itrow ithead"><span>Descrição</span><span>Qtd</span><span>${esc(cfg.rotulo)}</span><span style="text-align:right">Subtotal</span><span></span></div>`+itens.map((i,n)=>`<div class="itrow" data-n="${n}"><input class="d" data-k="descricao" value="${esc(i.descricao)}" placeholder="Descrição do item" aria-label="Descrição"${i.produto_id?" readonly":""}><input data-k="qtd" inputmode="decimal" value="${esc(fmtQtd(i.qtd))}" aria-label="Quantidade"><input data-k="preco_unit" inputmode="decimal" value="${esc(money(i.preco_unit))}" aria-label="${esc(cfg.rotulo)}"><span class="sub sbt" style="text-align:right">${esc(brl(r2((+i.qtd||0)*(+i.preco_unit||0))))}</span><button class="iconbtn" data-del="${n}" type="button" aria-label="Remover item">${IC("x","sm")}</button></div>${cfg.info?cfg.info(i,n):""}`).join(""):`<p style="margin:0;color:var(--n-500)">Nenhum item ainda. Toque em "Produto" para adicionar.</p>`;
     el.querySelectorAll(".itrow[data-n]").forEach(r=>{
       const i=itens[+r.dataset.n];
       r.querySelectorAll("input[data-k]").forEach(inp=>{
@@ -2186,6 +2190,7 @@ function editorItens(el,itens,cfg){
       });
     });
     el.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{itens.splice(+b.dataset.del,1);desenha();});
+    cfg.depois&&cfg.depois(el,desenha);
     pintaAv();cfg.onChange&&cfg.onChange();
   };
   el.innerHTML=`<div class="actbar" style="margin-bottom:10px"><button class="btn sec sm" data-a="p" type="button">${IC("plus","sm")} Produto</button>${cfg.avulso?`<button class="btn sec sm" data-a="a" type="button">${IC("plus","sm")} Item avulso (sem estoque)</button>`:""}</div><div data-r></div><div data-av></div>`;
@@ -2387,7 +2392,7 @@ async function telaCompra(v,arg){
   if(error){v.innerHTML=`<div class="msg err">${esc(erroBanco(error))}</div><a class="btn sec" href="#/compras">Voltar</a>`;return;}
   const its=data||[];
   v.innerHTML=`<div class="ph"><div class="row"><a class="iconbtn" href="#/compras" aria-label="Voltar">${IC("arrow-left")}</a><div><p class="eyebrow" style="margin:0 0 4px">Compra</p><h1>Compra ${esc(fmtNumOS(c.numero))}</h1></div></div></div>
-    <div class="formgrid"><div class="card"><h2>Dados</h2><p style="margin:0 0 6px"><b>Fornecedor:</b> ${esc(c.fornecedor_nome||"—")}</p><p style="margin:0 0 6px"><b>Data:</b> ${esc(dataBR(c.data))}${c.nf?" · <b>NF:</b> "+esc(c.nf):""}</p><p style="margin:0 0 6px"><b>Pagamento:</b> ${esc(c.forma_pgto||"—")} · ${c.pago?"pago":"a pagar"+(c.vencimento?" até "+esc(dataBR(c.vencimento)):"")}</p>${c.obs?`<p style="margin:0">${esc(c.obs)}</p>`:""}
+    <div class="formgrid"><div class="card"><h2>Dados</h2><p style="margin:0 0 6px"><b>Fornecedor:</b> ${esc(c.fornecedor_nome||"—")}</p><p style="margin:0 0 6px"><b>Data:</b> ${esc(dataBR(c.data))}${c.nf?" · <b>NF:</b> "+esc(c.nf):""}</p><p style="margin:0 0 6px"><b>Pagamento:</b> ${esc(c.forma_pgto||"—")} · ${c.pago?"pago":"a pagar"+(c.vencimento?" até "+esc(dataBR(c.vencimento)):"")}</p>${c.obs?`<p style="margin:0;white-space:pre-line;overflow-wrap:anywhere">${esc(c.obs)}</p>`:""}
         <div class="actbar" style="margin-top:12px">${c.pago?"":'<button class="btn primary" id="paga">Marcar como paga</button>'}<button class="btn danger" id="exc">Excluir compra</button></div></div>
       <div class="card span2"><h2>Itens</h2><div class="tblwrap"><table><thead><tr><th>Descrição</th><th style="text-align:right">Qtd</th><th style="text-align:right">Custo un.</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>${its.map(i=>`<tr><td>${esc(i.descricao)}</td><td style="text-align:right">${esc(fmtQtd(i.qtd))}</td><td style="text-align:right">${esc(money(i.custo_unit))}</td><td style="text-align:right">${esc(money(r2(i.qtd*i.custo_unit)))}</td></tr>`).join("")}</tbody><tfoot><tr><td colspan="3" style="text-align:right"><b>Total</b></td><td style="text-align:right"><b>${esc(brl(c.total))}</b></td></tr></tfoot></table></div></div></div>`;
   const pg=v.querySelector("#paga");
@@ -2400,10 +2405,53 @@ async function telaCompra(v,arg){
     S.compras=S.compras.filter(z=>z.id!==c.id);toast("Compra excluída e estoque ajustado.");location.hash="#/compras";
   });
 }
+/* ---------- importar a compra pelo XML da nota (NF-e) ---------- */
+function lerNFe(texto){
+  const x=new DOMParser().parseFromString(texto,"application/xml");
+  if(x.getElementsByTagName("parsererror").length)throw new Error("Não consegui ler o arquivo. Escolha o XML da nota.");
+  const filhos=(el,n)=>el?[...el.children].filter(c=>c.localName===n):[];
+  const um=(el,caminho)=>caminho.split("/").reduce((e,n)=>filhos(e,n)[0],el);
+  const tx=(el,c)=>{const e=um(el,c);return e?e.textContent.trim():"";};
+  const num=(el,c)=>parseFloat(tx(el,c))||0;
+  const inf=x.getElementsByTagNameNS("*","infNFe")[0];
+  if(!inf)throw new Error("Este arquivo não é o XML de uma nota fiscal de produtos (NF-e).");
+  const itens=filhos(inf,"det").map(d=>{
+    const p=um(d,"prod"),imp=um(d,"imposto"),icms=um(imp,"ICMS"),g=icms&&icms.children[0],qtd=num(p,"qCom");
+    /* custo de verdade: produto menos desconto, mais frete, seguro, outras despesas, IPI e ICMS-ST */
+    const total=num(p,"vProd")-num(p,"vDesc")+num(p,"vFrete")+num(p,"vSeg")+num(p,"vOutro")+num(imp,"IPI/IPITrib/vIPI")+(g?num(g,"vICMSST")+num(g,"vFCPST"):0);
+    return{cod:tx(p,"cProd"),nome:tx(p,"xProd"),ncm:dig(tx(p,"NCM")),un:tx(p,"uCom"),qtd:r3(qtd),custo:qtd>0?r2(total/qtd):0};
+  }).filter(i=>i.qtd>0&&i.nome);
+  if(!itens.length)throw new Error("A nota não tem itens.");
+  return{itens,
+    emit:{cnpj:dig(tx(inf,"emit/CNPJ")||tx(inf,"emit/CPF")),nome:tx(inf,"emit/xNome"),fantasia:tx(inf,"emit/xFant")},
+    dest:dig(tx(inf,"dest/CNPJ")||tx(inf,"dest/CPF")),numero:tx(inf,"ide/nNF"),data:(tx(inf,"ide/dhEmi")||tx(inf,"ide/dEmi")).slice(0,10),
+    chave:dig(inf.getAttribute("Id")),total:num(inf,"total/ICMSTot/vNF"),tpag:tx(inf,"pag/detPag/tPag"),
+    parcelas:filhos(um(inf,"cobr"),"dup").map(d=>({venc:tx(d,"dVenc"),valor:num(d,"vDup")})).filter(d=>d.venc).sort((a,b)=>a.venc<b.venc?-1:1)};
+}
+const soLetras=s=>semAcento(s).replace(/[^a-z0-9]/g,"");
+const codNorm=s=>String(s||"").trim().toUpperCase().replace(/^0+(?=.)/,"");
+/* o fornecedor é reconhecido pelo CNPJ; na primeira vez, pelo nome parecido */
+function fornecedorDaNota(e){
+  const porCnpj=S.fornecedores.find(f=>e.cnpj&&dig(f.doc)===e.cnpj);
+  if(porCnpj)return porCnpj.nome;
+  const alvo=soLetras(e.nome+" "+e.fantasia);
+  const nomes=[...S.fornecedores.map(f=>f.nome),...S.produtos.map(p=>p.fornecedor)];
+  const parecido=nomes.filter(n=>soLetras(n).length>=4&&alvo.includes(soLetras(n))).sort((a,b)=>b.length-a.length)[0];
+  return parecido||e.fantasia||e.nome;
+}
+/* o código só vale dentro do mesmo fornecedor: fornecedores diferentes podem repetir códigos */
+function produtoDaNota(item,forn){
+  const meus=S.produtos.filter(p=>soLetras(p.fornecedor)===soLetras(forn));
+  return meus.find(p=>item.cod&&p.cod_fornecedor&&codNorm(p.cod_fornecedor)===codNorm(item.cod))||meus.find(p=>soLetras(p.nome)===soLetras(item.nome))||null;
+}
+const unidadeNota=u=>{const t=soLetras(u);return /^(pct|pac)/.test(t)?"pct":/^(cx|caixa)/.test(t)?"cx":/^kg/.test(t)?"kg":/^(l|lt|litro)$/.test(t)?"L":/^(m|mt|metro)$/.test(t)?"m":t==="par"?"par":/^(kit|jg|cj)/.test(t)?"kit":"un";};
+
 function novaCompra(v){
-  const itens=[];let salvando=false;
+  const itens=[];let salvando=false,nota=null;
   v.innerHTML=`<div class="ph"><div class="row"><a class="iconbtn" href="#/compras" aria-label="Voltar">${IC("arrow-left")}</a><div><p class="eyebrow" style="margin:0 0 4px">Compras</p><h1>Registrar compra</h1></div></div><div class="actbar"><button class="btn primary" id="salvar2" type="button">Salvar compra</button></div></div>
     <div id="msg"></div>
+    <div class="card" style="margin-bottom:12px"><h2>Tem o arquivo XML da nota?</h2><p style="margin:0 0 10px">Importe e o app preenche fornecedor, número, itens, custos e vencimento. O fornecedor costuma mandar o XML por e-mail, junto com o PDF.</p>
+      <button class="btn sec" type="button" id="xmlbt">${IC("file-text","sm")} Importar XML da nota</button><input type="file" id="xmlarq" accept=".xml,text/xml,application/xml" hidden><div id="xmlinfo"></div></div>
     <div class="formgrid">
       <div class="card"><h2>Fornecedor e nota</h2>
         <div class="f"><label for="c_forn">Fornecedor</label><input id="c_forn" list="c_fl" placeholder="Escolha ou digite um novo" autocomplete="off"><datalist id="c_fl">${S.fornecedores.filter(f=>f.ativo).map(f=>`<option value="${esc(f.nome)}">`).join("")}</datalist><span class="hint">Se digitar um nome novo, o fornecedor é cadastrado automaticamente.</span></div>
@@ -2421,8 +2469,57 @@ function novaCompra(v){
   const q=s=>v.querySelector(s);
   const msg=t=>{q("#msg").innerHTML=t?`<div class="msg err">${esc(t)}</div>`:"";if(t)window.scrollTo(0,0);};
   const tot=()=>{q("#tot").innerHTML=`<div class="totbox"><div class="row between tt"><span>Total da compra</span><b>${esc(brl(totalItens(itens)))}</b></div></div>`;};
-  editorItens(q("#ed"),itens,{rotulo:"Custo un. (R$)",campo:"preco_custo",avulso:false,onChange:tot});
+  /* linha de situação embaixo de cada item que veio do XML */
+  const info=(i,n)=>{
+    if(!i.nota)return "";
+    const p=i.produto_id&&prodPorId(i.produto_id),bt=(a,t)=>`<button type="button" class="linkbt" data-x="${a}" data-i="${n}">${t}</button>`;
+    const naNota=[i.nota.cod&&"cód. "+i.nota.cod,i.nota.un&&"unidade "+i.nota.un].filter(Boolean).join(", ");
+    return `<div class="itinfo ${p?"ok":i.novo?"novo":""}">${naNota?`<span class="nanota">Na nota: ${esc(naNota)}</span>`:""}${p?`✓ Produto seu: ${esc([meuNum(p),p.nome].filter(Boolean).join(" · "))} ${bt("escolher","Trocar")}`:i.novo?`Produto novo: será cadastrado ao salvar ${bt("escolher","Já tenho este")} ${bt("sem","Não cadastrar")}`:`Sem controle de estoque ${bt("escolher","Já tenho este")} ${bt("novo","Cadastrar")}`}</div>`;
+  };
+  const ligaInfo=(el,redesenha)=>el.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{
+    const i=itens[+b.dataset.i];
+    if(b.dataset.x==="escolher")return buscaProdutoSheet("preco_custo",p=>{i.produto_id=p.id;i.novo=false;i.manual=true;i.descricao=p.nome+codItem(p,"preco_custo");closeSheet();redesenha();},i.nota.nome);
+    i.produto_id=null;i.novo=b.dataset.x==="novo";i.manual=true;i.descricao=i.nota.nome;redesenha();
+  });
+  const editor=editorItens(q("#ed"),itens,{rotulo:"Custo un. (R$)",campo:"preco_custo",avulso:false,onChange:tot,info,depois:ligaInfo});
   ligaVenc(v,"#c_forma","#c_pago","#c_venc",()=>q("#c_data").value);
+  /* procura cada item da nota entre os produtos do fornecedor escolhido (não mexe no que você já ajustou) */
+  const casar=()=>{
+    const forn=q("#c_forn").value.trim();
+    itens.filter(i=>i.nota&&!i.manual).forEach(i=>{const p=produtoDaNota(i.nota,forn);if(p)i.descricao=p.nome+codItem(p,"preco_custo");else if(i.produto_id)i.descricao=i.nota.nome;i.produto_id=p?p.id:null;i.novo=!p;});
+    editor.redesenha();
+  };
+  q("#c_forn").addEventListener("change",()=>{if(nota)casar();});
+  const preenche=n=>{
+    const ja=S.compras.find(c=>n.chave&&String(c.obs||"").includes(n.chave));
+    if(ja)return msg("Esta nota já foi lançada na compra "+fmtNumOS(ja.numero)+".");
+    nota=n;
+    q("#c_forn").value=fornecedorDaNota(n.emit);
+    q("#c_data").value=n.data||hojeISO();q("#c_nf").value=n.numero;
+    const aPagar=n.parcelas.length>0||["05","14","15"].includes(n.tpag);
+    const forma=aPagar?"Boleto / a prazo":({"01":"Dinheiro","03":"Cartão de crédito","04":"Cartão de débito","17":"Pix","20":"Pix"})[n.tpag]||"";
+    q("#c_forma").value=forma;q("#c_pago").checked=!aPagar;q("#c_pago").dispatchEvent(new Event("change"));
+    q("#c_venc").value=n.parcelas[0]?n.parcelas[0].venc:"";
+    q("#c_obs").value=[n.chave&&"Chave NF-e: "+n.chave,n.parcelas.length>1&&"Parcelas: "+n.parcelas.map(p=>dataBR(p.venc)+" "+brl(p.valor)).join("; ")].filter(Boolean).join("\n");
+    for(let k=itens.length-1;k>=0;k--)if(itens[k].nota)itens.splice(k,1);
+    n.itens.forEach(i=>itens.push({id:novoId(),produto_id:null,descricao:i.nome,qtd:i.qtd,preco_unit:i.custo,nota:i}));
+    casar();
+    const novos=itens.filter(i=>i.nota&&i.novo).length,dif=r2(totalItens(itens.filter(i=>i.nota))-n.total);
+    const folga=Math.max(0.05,n.itens.reduce((s,i)=>s+i.qtd*0.005,0));
+    const meu=dig((S.empresa||{}).cnpj);
+    q("#xmlinfo").innerHTML=`<div class="msg info" style="margin:12px 0 0">Nota ${esc(n.numero)} de ${esc(n.emit.nome)}: ${n.itens.length} item(ns), ${n.itens.length-novos} já cadastrado(s) e ${novos} novo(s). Confira e toque em <b>Salvar compra</b>.<br>Se o fornecedor já existe com outro nome, escolha-o no campo Fornecedor: os produtos são procurados de novo.</div>`
+      +(n.total&&Math.abs(dif)>folga?`<div class="msg warn" style="margin:8px 0 0">A soma dos itens (${esc(brl(totalItens(itens.filter(i=>i.nota))))}) é diferente do total da nota (${esc(brl(n.total))}). Confira os custos.</div>`:"")
+      +(meu&&n.dest&&meu!==n.dest?`<div class="msg warn" style="margin:8px 0 0">Esta nota não foi emitida para o CNPJ da oficina.</div>`:"")
+      +(n.parcelas.length>1?`<div class="msg warn" style="margin:8px 0 0">A nota tem ${n.parcelas.length} parcelas. O Financeiro guarda uma data só (a primeira); as outras ficaram anotadas em Observações.</div>`:"");
+  };
+  q("#xmlbt").onclick=()=>q("#xmlarq").click();
+  q("#xmlarq").onchange=async e=>{
+    const arq=e.target.files[0];e.target.value="";if(!arq)return;
+    msg("");
+    if(S.produtosErro)return msg(S.produtosErro);
+    if(arq.size>3e6)return msg("Arquivo grande demais para ser o XML de uma nota.");
+    try{preenche(lerNFe(await arq.text()));}catch(err){msg(err.message);}
+  };
   const salvar=async()=>{
     if(salvando)return;msg("");
     const nome=q("#c_forn").value.trim();
@@ -2432,7 +2529,21 @@ function novaCompra(v){
     let compra=null;
     try{
       let forn=nome?S.fornecedores.find(f=>semAcento(f.nome)===semAcento(nome)):null;
-      if(nome&&!forn){const r=await supa.from("of_fornecedores").insert({nome}).select().single();if(r.error)throw r.error;forn=r.data;S.fornecedores.push(forn);}
+      const cnpjNota=nota?nota.emit.cnpj:"";
+      if(nome&&!forn){const r=await supa.from("of_fornecedores").insert(cnpjNota?{nome,doc:cnpjNota}:{nome}).select().single();if(r.error)throw r.error;forn=r.data;S.fornecedores.push(forn);}
+      else if(forn&&cnpjNota&&!dig(forn.doc)){const r=await supa.from("of_fornecedores").update({doc:cnpjNota}).eq("id",forn.id);if(!r.error)forn.doc=cnpjNota;}
+      /* cadastra os produtos novos que vieram na nota */
+      const nomeForn=forn?forn.nome:"";
+      for(const i of itens){
+        if(i.produto_id||!i.novo)continue;
+        let p=produtoDaNota(i.nota,nomeForn);
+        if(!p){
+          const r=await supa.from("of_produtos").insert({nome:String(i.descricao).trim()||i.nota.nome,fornecedor:nomeForn,cod_fornecedor:i.nota.cod||null,unidade:unidadeNota(i.nota.un),preco_custo:i.preco_unit,...(S.fiscalErro?{}:{ncm:i.nota.ncm.length===8?i.nota.ncm:""})}).select().single();
+          if(r.error)throw r.error;
+          p=indexaProd(r.data);S.produtos.push(p);
+        }
+        i.produto_id=p.id;i.novo=false;
+      }
       const total=totalItens(itens);
       const r1=await supa.from("of_compras").insert({fornecedor_id:forn?forn.id:null,fornecedor_nome:forn?forn.nome:"",data:q("#c_data").value||hojeISO(),nf:q("#c_nf").value.trim(),total,forma_pgto:q("#c_forma").value,pago,vencimento:pago?null:venc,obs:q("#c_obs").value.trim()}).select().single();
       if(r1.error)throw r1.error;
