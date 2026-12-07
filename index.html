@@ -290,10 +290,12 @@ table.dre tr.final td{font-weight:700;background:var(--navy-900);color:#fff!impo
 .pdoc .pk b{font:800 18px Montserrat,Arial,sans-serif;color:#001030}
 .pdoc .ass{display:flex;gap:30px;margin-top:46px;break-inside:avoid}.pdoc .ass div{flex:1;text-align:center;font-size:11px;color:#3f4a5e}.pdoc .ass span{display:block;border-top:1px solid #001030;margin-bottom:4px}
 .pdoc .rod{margin-top:18px;padding-top:9px;border-top:1px solid #d6dde7;text-align:center;font-size:10.5px;color:#5d6a7e}
-.pet{font:12px/1.3 Arial,Helvetica,sans-serif;color:#000;text-align:center;width:94mm}
-.pet .a{font:700 11px Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase}
-.pet .b{font:700 38px Arial,sans-serif;line-height:1.1}
-.pet .c{font:700 17px Arial,sans-serif}.pet .d{font-size:13px}.pet .e{margin-top:4px;font-size:11px}
+.pet{box-sizing:border-box;display:flex;align-items:center;gap:3mm;width:90mm;height:50mm;margin:10mm 0 0 10mm;padding:3mm;border:1px dashed #999;overflow:hidden;font:8.5pt/1.25 Arial,Helvetica,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pet img{width:40mm;height:auto;border-radius:2mm;flex:none}
+.pet .t{flex:1;min-width:0;text-align:center;overflow-wrap:anywhere}
+.pet .a{font:700 7pt Arial,sans-serif;text-transform:uppercase}
+.pet .b{font:700 20pt/1.15 Arial,sans-serif}
+.pet .c{font:700 10.5pt/1.2 Arial,sans-serif}.pet .e{margin-top:1.5mm}
 .cnpj-form label{display:block;font:500 12.5px/1.2 var(--font);color:var(--n-600);margin-bottom:6px}
 .cnpj-form .hint{display:block;margin-top:8px;font:400 12px/1.35 var(--font);color:var(--n-500)}
 .cnpj-linha{display:flex;gap:10px}
@@ -1602,8 +1604,9 @@ function docOS(o,c,itens){
     <div class="ass"><div><span></span>${orc?"De acordo / aprovo o orçamento":"Autorizo o serviço"}</div><div><span></span>Recebi o equipamento ${o.status==="entregue"?"(retirada)":"(entrega)"}</div></div>
     ${e.rodape?`<div class="rod">${esc(e.rodape)}</div>`:""}</div>`;
 }
+/* etiqueta de 9 × 5 cm (cartão de visita), no canto de cima da folha, para recortar e colar na peça */
 function docEtiqueta(o,c){
-  return `<div class="pet"><div class="a">${esc(nomeEmpresa())}</div><div class="b">${esc(fmtNumOS(o.numero))}</div><div class="c">${esc(c?nomeCli(c):"")}</div><div class="d">${esc(o.veiculo_desc||"")}</div>${o.defeito?`<div class="d">${esc(o.defeito.length>70?o.defeito.slice(0,70)+"…":o.defeito)}</div>`:""}<div class="e">Entrada ${esc(dataBR(o.entrada_em))}${o.prazo_em?" · Prazo "+esc(dataBR(o.prazo_em)):""}</div></div>`;
+  return `<div class="pet"><img src="assets/logo-radiadores.jpg" alt="Banheza Radiadores"><div class="t"><div class="a">${esc(nomeEmpresa())}</div><div class="b">${esc(fmtNumOS(o.numero))}</div><div class="c">${esc(c?nomeCli(c):"")}</div><div class="d">${esc(o.veiculo_desc||"")}</div>${o.defeito?`<div class="d">${esc(o.defeito.length>70?o.defeito.slice(0,70)+"…":o.defeito)}</div>`:""}<div class="e">Entrada ${esc(dataBR(o.entrada_em))}</div></div></div>`;
 }
 
 /* ---------- tela da ordem de serviço ---------- */
@@ -1892,7 +1895,7 @@ async function telaOrdem(v,arg){
   /* impressão */
   const dadosDoc=()=>{lerForm();const sub=totalItens(itens);const x={...o};if(semCobr)x.desconto=sub;x.total=r2(Math.max(0,sub-(+x.desconto||0)));return x;};
   q("#imp").onclick=async()=>{if(!o.id){const r=await depoisSalvar(null,"Ordem salva.");if(!r)return;}imprimir(docOS(dadosDoc(),cli(),itens),"size:A4;margin:12mm");};
-  q("#etq").onclick=async()=>{if(!o.id){const r=await depoisSalvar(null,"Ordem salva.");if(!r)return;}imprimir(docEtiqueta(dadosDoc(),cli()),"size:100mm 60mm;margin:3mm");};
+  q("#etq").onclick=async()=>{if(!o.id){const r=await depoisSalvar(null,"Ordem salva.");if(!r)return;}imprimir(docEtiqueta(dadosDoc(),cli()),"size:A4;margin:0");};
   const ex=q("#excluir");
   ex&&(ex.onclick=()=>confirma("Excluir esta ordem de serviço?","Os itens dela também serão apagados e isso não pode ser desfeito. Se o serviço foi cancelado, é melhor mudar a situação para Cancelado.","Excluir",async()=>{
     const eDev=await sincronizaEstoqueOS(o.id,o.numero,"cancelado",[]);   // devolve ao estoque as peças que já tinham sido baixadas

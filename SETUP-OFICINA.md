@@ -23,7 +23,7 @@ Rode `supabase-oficina-os.sql` (SQL Editor → New query → cole → Run). Deve
 Depois, no app: **Ordens de serviço → Nova ordem de serviço**. Fluxo: entrada → orçamento enviado (WhatsApp) →
 aprovado → em serviço → pronto → entregue (a garantia começa a contar na entrega). Se o cliente voltar com
 problema, abra a ordem entregue e toque em **Abrir retorno (garantia)**.
-Para imprimir: botão **Imprimir** (A4) e **Etiqueta** (100 × 60 mm; ajuste o tamanho do papel na janela de impressão).
+Para imprimir: botão **Imprimir** (A4) e **Etiqueta** (9 × 5 cm, no canto de cima de uma folha A4 adesiva; imprima em **tamanho real / 100%** e recorte).
 
 ### 1d. Criar as tabelas de estoque, compras e balcão (Etapa 3)
 
