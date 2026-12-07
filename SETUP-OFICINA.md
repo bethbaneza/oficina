@@ -96,6 +96,12 @@ Não precisa fazer nada no Supabase. As fotos dos catálogos da Super Soldas est
 nas telas de busca de peças das ordens de serviço e do balcão, para todo produto cujo fornecedor é "Super Soldas"
 e cujo código tem foto. Produtos sem foto continuam com o ícone padrão.
 
+### 1i. Numeração própria dos produtos
+
+Rode `supabase-oficina-numeracao.sql` (SQL Editor → New query → cole → Run). Devem aparecer **3 linhas "ok"**.
+Cada produto ganha um **Meu número** (0001, 0002…). Os novos recebem o número sozinhos ao salvar; ele não muda
+e não é reaproveitado. O código do fornecedor continua separado, então dois fornecedores podem usar o mesmo código.
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:

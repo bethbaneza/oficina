@@ -26,5 +26,7 @@ Sistema de gestão da **Radiadores Banheza** (linha leve e linha pesada).
   marca; o relatório tem o botão "Imprimir / PDF" (`assets/logo-radiadores.jpg`).
 - Matéria-prima: material de uso da oficina (caixinha no cadastro do produto); fica em compras e estoque, mas não
   aparece para vender no balcão nem nas ordens de serviço.
+- Meu número: numeração própria dos produtos, automática e imutável, separada do código do fornecedor
+  (`supabase-oficina-numeracao.sql`).
 
 Instalação: veja [SETUP-OFICINA.md](SETUP-OFICINA.md).
