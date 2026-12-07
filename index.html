@@ -668,7 +668,7 @@ function rota(){
   (mapa[r]||telaInicio)(v);
 }
 window.addEventListener("hashchange",rota);
-async function sair(){await supa.auth.signOut();S.uid=null;S.email="";S.empresa=null;S.clientes=[];S.veiculos=[];S.servicos=[];S.produtos=[];S.produtosErro="";S.os=[];S.osErro="";S.fornecedores=[];S.compras=[];S.vendas=[];S.estoqueErro="";S.lanc=[];S.finOk=false;S.finErro="";S.notas=[];S.fiscalErro="";IMP=null;telaAuth("entrar");}
+async function sair(){await supa.auth.signOut();S.uid=null;S.email="";S.empresa=null;S.clientes=[];S.veiculos=[];S.servicos=[];S.produtos=[];S.produtosErro="";S.os=[];S.osErro="";S.fornecedores=[];S.compras=[];S.vendas=[];S.estoqueErro="";S.lanc=[];S.finOk=false;S.finErro="";S.meiFora=[];S.meiForaOk=false;S.notas=[];S.fiscalErro="";IMP=null;telaAuth("entrar");}
 const nomeEmpresa=()=>(S.empresa&&S.empresa.nome)||"Radiadores Banheza";
 
 /* ===================== início ===================== */
@@ -2600,6 +2600,7 @@ async function carregarFin(){
     const p=await supa.from("of_os").select("pago_em").limit(1);if(p.error)throw p.error;
     const vc=await Promise.all([supa.from("of_os").select("vencimento").limit(1),supa.from("of_vendas").select("vencimento").limit(1)]);S.vencOk=!vc[0].error&&!vc[1].error;
     const mn=await Promise.all([supa.from("of_os").select("nota_servico,nota_pecas").limit(1),supa.from("of_vendas").select("nota_pecas").limit(1)]);S.meiOk=!mn[0].error&&!mn[1].error;
+    try{S.meiFora=await pagina("of_mei_fora");S.meiForaOk=true;}catch(e){S.meiFora=[];S.meiForaOk=false;}
     S.finOk=true;S.finErro="";
   }catch(e){S.lanc=[];S.finOk=false;S.finErro=erroBanco(e);}
 }
@@ -2934,30 +2935,78 @@ async function mostraSemResposta(v){
   const ano=hojeISO().slice(0,4),n=await semRespostaMEI(ano+"-01-01",ano+"-12-31"),p=v.querySelector("#meipend");
   if(p&&n){p.textContent=n+" venda(s) ou ordem(ns) sem informar se saiu nota.";p.hidden=false;}
 }
+/* receita do mesmo MEI que não é da oficina (um contrato, por exemplo): só conta para o limite */
+const mesesDoAno=a=>Array.from({length:12},(_,i)=>a+"-"+String(i+1).padStart(2,"0"));
+const foraDoMes=m=>(S.meiFora||[]).filter(f=>f.inicio.slice(0,7)<=m&&(!f.fim||f.fim.slice(0,7)>=m));
+const foraNoMes=m=>r2(foraDoMes(m).reduce((s,f)=>s+(+f.valor||0),0));
+const foraNoAno=(a,ate)=>r2(mesesDoAno(a).filter(m=>!ate||m<=ate).reduce((s,m)=>s+foraNoMes(m),0));
 function situacaoMEI(ano){
-  const lim=MEI_LIMITE(ano),media=r2(lim/12),atual=+hojeISO().slice(0,4),mesNum=+hojeISO().slice(5,7);
-  const fat=totalMEI(ano+"-01-01",ano+"-12-31"),pct=fat/lim*100;
-  const falta=r2(Math.max(0,lim-fat)),restam=ano<atual?0:ano>atual?12:13-mesNum;
+  const lim=MEI_LIMITE(ano),atual=+hojeISO().slice(0,4),mesNum=+hojeISO().slice(5,7);
+  const fora=foraNoAno(ano),foraFeito=foraNoAno(ano,mesAtual());
+  const parte=r2(Math.max(0,lim-fora)),media=r2(parte/12);   // o que sobra do limite para a oficina
+  const fat=totalMEI(ano+"-01-01",ano+"-12-31"),pct=parte?fat/parte*100:(fat>0?100:0);
+  const total=r2(fat+foraFeito);   // já faturado no MEI inteiro
+  const falta=r2(Math.max(0,parte-fat)),restam=ano<atual?0:ano>atual?12:13-mesNum;
   const porMes=restam?r2(falta/restam):0;
   const projecao=ano===atual&&fat>0?r2(fat/mesNum*12):null;
   let nivel="",aviso="";
-  if(fat>lim*1.2){nivel="danger";aviso="Passou mais de 20% do limite. Pela regra do MEI, o desenquadramento volta para o começo do ano, com impostos atrasados. Procure um contador agora.";}
-  else if(fat>lim){nivel="danger";aviso="Passou do limite do ano (em até 20%). Pela regra do MEI, há uma guia complementar sobre o excesso e a mudança para ME no ano seguinte. Procure um contador.";}
-  else if(pct>=80){nivel="warn";aviso="Atenção: você já usou "+Math.floor(pct)+"% do limite do ano.";}
-  else if(projecao!=null&&projecao>lim){nivel="warn";aviso="No ritmo atual, o ano fecharia em "+brl(projecao)+", acima do limite.";}
-  return{ano,lim,media,fat,pct,falta,porMes,projecao,nivel,aviso};
+  if(total>lim*1.2){nivel="danger";aviso="Passou mais de 20% do limite. Pela regra do MEI, o desenquadramento volta para o começo do ano, com impostos atrasados. Procure um contador agora.";}
+  else if(total>lim){nivel="danger";aviso="Passou do limite do ano (em até 20%). Pela regra do MEI, há uma guia complementar sobre o excesso e a mudança para ME no ano seguinte. Procure um contador.";}
+  else if(fat+fora>lim){nivel="danger";aviso="Somando o que não é da oficina até dezembro, o MEI vai passar do limite de "+brl(lim)+". Fale com um contador.";}
+  else if(pct>=80){nivel="warn";aviso=fora?"Atenção: a oficina já usou "+Math.floor(pct)+"% da parte dela no limite.":"Atenção: você já usou "+Math.floor(pct)+"% do limite do ano.";}
+  else if(projecao!=null&&projecao>parte){nivel="warn";aviso="No ritmo atual, "+(fora?"a oficina fecharia o ano em "+brl(projecao)+", acima da parte dela.":"o ano fecharia em "+brl(projecao)+", acima do limite.");}
+  return{ano,lim,fora,foraFeito,parte,media,fat,total,pct,falta,porMes,projecao,nivel,aviso};
 }
-const medidorMEI=s=>`<div class="medidor ${s.nivel}" role="img" aria-label="${Math.floor(s.pct)}% do limite usado"><i style="width:${Math.min(100,s.pct)}%"></i></div>`;
+const medidorMEI=s=>`<div class="medidor ${s.nivel}" role="img" aria-label="${Math.floor(s.pct)}% usado"><i style="width:${Math.min(100,s.pct)}%"></i></div>`;
 function cartaoMEI(){
   if(S.finErro)return "";
   const m=mesAtual(),s=situacaoMEI(+m.slice(0,4)),noMes=totalMEI(m+"-01",ultimoDia(m));
-  return `<div class="card" style="margin-bottom:16px"><h2>Faturamento do MEI em ${s.ano}</h2>
+  const fora27=foraNoAno(2027),media27=r2(Math.max(0,110000-fora27)/12);
+  return `<div class="card" style="margin-bottom:16px"><h2>${s.fora?"Limite do MEI para a oficina":"Faturamento do MEI"} em ${s.ano}</h2>
     ${s.aviso?`<div class="msg ${s.nivel==="danger"?"err":"warn"}" style="margin-bottom:10px">${esc(s.aviso)}</div>`:""}
-    <p style="margin:0"><b>${esc(brl(s.fat))}</b> de ${esc(brl(s.lim))} no ano (${Math.floor(s.pct)}%)</p>${medidorMEI(s)}
-    <p style="margin:0">Em ${esc(nomeMes(m).split(" ")[0].toLowerCase())}: <b>${esc(brl(noMes))}</b> · média do limite por mês: ${esc(brl(s.media))}${noMes>s.media?" (acima da média; o que vale é o total do ano)":""}</p>
-    ${s.ano<2027?`<p style="margin:8px 0 0;color:var(--n-500)">Em 2027 o limite passa para ${esc(brl(110000))} no ano (média de ${esc(brl(r2(110000/12)))} por mês).</p>`:""}
+    <p style="margin:0"><b>${esc(brl(s.fat))}</b> de ${esc(brl(s.parte))} no ano (${Math.floor(s.pct)}%)</p>${medidorMEI(s)}
+    <p style="margin:0">Em ${esc(nomeMes(m).split(" ")[0].toLowerCase())}: <b>${esc(brl(noMes))}</b> · média ${s.fora?"disponível para a oficina":"do limite por mês"}: ${esc(brl(s.media))}${noMes>s.media?" (acima da média; o que vale é o total do ano)":""}</p>
+    ${s.fora?`<p class="sub" style="margin:6px 0 0">Limite do MEI ${esc(brl(s.lim))} menos ${esc(brl(s.fora))} que não é da oficina.</p>`:""}
+    ${s.ano<2027?`<p style="margin:8px 0 0;color:var(--n-500)">Em 2027 o limite passa para ${esc(brl(110000))} no ano${fora27?"; para a oficina sobra a média de "+esc(brl(media27))+" por mês":" (média de "+esc(brl(media27))+" por mês)"}.</p>`:""}
     <p id="meipend" style="margin:8px 0 0;color:#6b4600" hidden></p>
     <div class="actbar" style="margin-top:12px"><a class="btn sec" href="#/painel" onclick="PN.aba='mei'">${IC("chart-column","sm")} Ver relatório do MEI</a></div></div>`;
+}
+/* o relatório oficial é do MEI inteiro: aqui entra também o que não é da oficina, como serviço */
+function comFora(r,mes){
+  const x={...r};
+  foraDoMes(mes).forEach(f=>{const v=+f.valor||0;x[f.com_nota?"serCom":"serSem"]=r2(x[f.com_nota?"serCom":"serSem"]+v);x.ser=r2(x.ser+v);x.total=r2(x.total+v);});
+  x.fora=foraNoMes(mes);
+  return x;
+}
+function formMeiFora(item,redesenha){
+  const o=item||{descricao:"",valor:null,inicio:"",fim:null,com_nota:true};
+  sheet(`<h2>Receita fora da oficina</h2><p>Para outra atividade no mesmo MEI. Conta só para o limite; não entra na DRE nem no Financeiro.</p>
+    <div class="f"><label for="fd">Descrição</label><input id="fd" value="${esc(o.descricao)}" placeholder="Ex.: contrato de outro serviço"></div>
+    <div class="f"><label for="fv">Valor por mês (R$)</label><input id="fv" inputmode="decimal" value="${o.valor==null?"":esc(money(o.valor))}" placeholder="0,00"></div>
+    <div class="grid2"><div class="f"><label for="fi">Primeiro mês</label><input id="fi" type="month" value="${esc((o.inicio||"").slice(0,7))}"></div><div class="f"><label for="ff">Último mês (opcional)</label><input id="ff" type="month" value="${esc((o.fim||"").slice(0,7))}"></div></div>
+    <label class="chk"><input type="checkbox" id="fn" ${o.com_nota?"checked":""}> Emito nota fiscal desse valor</label>
+    <div id="fm2"></div>
+    <div class="actbar"><button class="btn primary" id="fok">Salvar</button>${item?'<button class="btn danger" id="fx">Excluir</button>':""}<button class="btn sec" id="fc2">Cancelar</button></div>`,d=>{
+    const erro=t=>{d.querySelector("#fm2").innerHTML=`<div class="msg err">${esc(t)}</div>`;};
+    d.querySelector("#fc2").onclick=closeSheet;
+    d.querySelector("#fok").onclick=async()=>{
+      const desc=d.querySelector("#fd").value.trim(),val=parseMoney(d.querySelector("#fv").value),ini=d.querySelector("#fi").value,fim=d.querySelector("#ff").value;
+      if(!desc)return erro("Escreva a descrição.");
+      if(val==null||Number.isNaN(val)||val<=0)return erro("Confira o valor por mês, como 1.500,00.");
+      if(!/^\d{4}-\d\d$/.test(ini))return erro("Escolha o primeiro mês.");
+      if(fim&&(!/^\d{4}-\d\d$/.test(fim)||fim<ini))return erro("O último mês não pode ser antes do primeiro.");
+      const obj={descricao:desc,valor:r2(val),inicio:ini+"-01",fim:fim?fim+"-01":null,com_nota:d.querySelector("#fn").checked};
+      const{data,error}=await(item?supa.from("of_mei_fora").update(obj).eq("id",item.id).select().single():supa.from("of_mei_fora").insert(obj).select().single());
+      if(error)return erro(erroBanco(error));
+      if(item)Object.assign(item,data);else S.meiFora.push(data);
+      closeSheet();toast("Salvo.");redesenha();
+    };
+    item&&(d.querySelector("#fx").onclick=()=>confirma("Excluir esta receita?","Ela deixa de contar no limite do MEI.","Excluir",async()=>{
+      const{error}=await supa.from("of_mei_fora").delete().eq("id",item.id);
+      if(error)return toast(erroBanco(error));
+      S.meiFora=S.meiFora.filter(z=>z.id!==item.id);toast("Excluída.");redesenha();
+    }));
+  });
 }
 /* separa as receitas em comércio e serviço, com e sem nota (modelo do relatório mensal do MEI) */
 function calcMEI(ini,fim,D){
@@ -2996,6 +3045,7 @@ function docMEI(r,mes){
   return `<div class="pdoc">${cabDoc("RECEITAS DO MEI",nomeMes(mes))}
     <div class="bx"><b>Relatório mensal das receitas brutas</b><br>CNPJ: ${esc(e.cnpj?fmtDoc(e.cnpj):"")} · Empreendedor individual: ${esc(e.razao_social||e.nome||"")}</div>
     <table class="pt"><tbody>${linhasMEI(r).map(([rot,v,f])=>v===undefined?`<tr><td colspan="2" style="font-weight:700;background:#eef3fb">${esc(rot)}</td></tr>`:`<tr><td style="${f?"font-weight:700":""}">${esc(rot)}</td><td style="text-align:right;width:130px;${f?"font-weight:700":""}">R$ ${esc(money(v))}</td></tr>`).join("")}</tbody></table>
+    ${r.fora?`<div class="bx sm">Os serviços incluem R$ ${esc(money(r.fora))} de outra atividade do mesmo MEI.</div>`:""}
     <div class="bx sm">Anexe a este relatório as notas fiscais de compra e as notas que você emitiu no mês.</div>
     <div class="ass"><div><span></span>Local e data</div><div><span></span>Assinatura do empreendedor</div></div></div>`;
 }
@@ -3004,10 +3054,10 @@ function abaMEI(el,acoes,D,redesenha){
   if(!PN.ano)PN.ano=Math.max(atual,2027);
   const anos=[...new Set([2026,2027,2028,atual])].sort();
   const ano=PN.ano,s=situacaoMEI(ano);
-  const meses=Array.from({length:12},(_,i)=>ano+"-"+String(i+1).padStart(2,"0"));
+  const meses=mesesDoAno(ano);
   if(!PN.mesMei||PN.mesMei.slice(0,4)!==String(ano))PN.mesMei=ano===atual?mesAtual():ano+"-01";
   const porMes=meses.map(m=>({m,...calcMEI(m+"-01",ultimoDia(m),D)}));
-  const doAno=calcMEI(ano+"-01-01",ano+"-12-31",D),doMes=porMes.find(x=>x.m===PN.mesMei);
+  const doAno=calcMEI(ano+"-01-01",ano+"-12-31",D),doMes=comFora(porMes.find(x=>x.m===PN.mesMei),PN.mesMei);
   let acum=0;
   const dir=' style="text-align:right;white-space:nowrap"';
   const kpi=(v,rot)=>`<div class="kpi"><b>${esc(v)}</b><span>${rot}</span></div>`;
@@ -3015,16 +3065,20 @@ function abaMEI(el,acoes,D,redesenha){
   el.innerHTML=`${S.meiOk?"":'<div class="msg warn">Para anotar se saiu nota, rode o arquivo supabase-oficina-mei.sql no SQL Editor do Supabase.</div>'}
     <div class="chips" id="anos">${anos.map(a=>`<button type="button" class="chip ${a===ano?"on":""}" data-ano="${a}">${a}${a>atual?" (previsão)":""}</button>`).join("")}</div>
     ${s.aviso?`<div class="msg ${s.nivel==="danger"?"err":"warn"}">${esc(s.aviso)}</div>`:""}
-    <div class="card" style="margin-bottom:12px"><span class="sub">Faturado em ${ano}</span><div style="font:700 40px/1.2 var(--font);color:var(--navy-900)">${esc(brl(s.fat))}</div>${medidorMEI(s)}<span class="sub">${Math.floor(s.pct)}% do limite de ${esc(brl(s.lim))}</span></div>
-    <div class="kpis4 pn">${kpi(brl(s.lim),"Limite do ano")}${kpi(brl(s.media),"Média por mês")}${kpi(brl(s.falta),"Ainda pode faturar")}${ano>=atual?kpi(brl(s.porMes),ano>atual?"Por mês no ano":"Por mês até dezembro"):""}${s.projecao!=null?kpi(brl(s.projecao),"Se o ritmo continuar"):""}</div>
-    <div class="card" style="margin-bottom:12px"><h2>Mês a mês</h2><div class="tblwrap"><table class="dre"><thead><tr><th>Mês</th><th${dir}>Serviços</th><th${dir}>Peças</th><th${dir}>Total</th><th${dir}>No ano</th></tr></thead><tbody>${porMes.map(x=>{acum=r2(acum+x.total);return `<tr><td>${esc(curtoMes(x.m))}</td><td${dir}>${esc(money(x.ser))}</td><td${dir}>${esc(money(x.com))}</td><td${dir}><b>${esc(money(x.total))}</b></td><td${dir}>${esc(money(acum))}</td></tr>`;}).join("")}<tr class="final"><td>Ano</td><td${dir}>${esc(money(doAno.ser))}</td><td${dir}>${esc(money(doAno.com))}</td><td${dir}>${esc(money(doAno.total))}</td><td${dir}></td></tr></tbody></table></div>
-      <p class="sub" style="margin:8px 0 0">Média do limite: ${esc(brl(s.media))} por mês. Passar da média em um mês não é problema; o que vale é o total do ano.</p></div>
+    <div class="card" style="margin-bottom:12px"><span class="sub">${s.fora?"Oficina em "+ano:"Faturado em "+ano}</span><div style="font:700 40px/1.2 var(--font);color:var(--navy-900)">${esc(brl(s.fat))}</div>${medidorMEI(s)}<span class="sub">${Math.floor(s.pct)}% ${s.fora?"da parte da oficina, que é de "+esc(brl(s.parte)):"do limite de "+esc(brl(s.lim))}</span>${s.fora?`<br><span class="sub">MEI inteiro até agora: ${esc(brl(s.total))} de ${esc(brl(s.lim))}.</span>`:""}</div>
+    <div class="kpis4 pn">${kpi(brl(s.lim),"Limite do MEI no ano")}${s.fora?kpi(brl(s.fora),"Fora da oficina no ano")+kpi(brl(s.parte),"Sobra para a oficina"):""}${kpi(brl(s.media),s.fora?"Oficina: média por mês":"Média por mês")}${kpi(brl(s.falta),"Ainda pode faturar")}${ano>=atual?kpi(brl(s.porMes),ano>atual?"Por mês no ano":"Por mês até dezembro"):""}${s.projecao!=null?kpi(brl(s.projecao),"Se o ritmo continuar"):""}</div>
+    <div class="card" style="margin-bottom:12px"><h2>Mês a mês</h2><div class="tblwrap"><table class="dre"><thead><tr><th>Mês</th>${(s.fora?["Oficina","Fora","Total MEI"]:["Serviços","Peças","Total"]).map(t=>`<th${dir}>${t}</th>`).join("")}<th${dir}>No ano</th></tr></thead><tbody>${porMes.map(x=>{const f=foraNoMes(x.m),tot=r2(x.total+f);acum=r2(acum+tot);return `<tr><td>${esc(curtoMes(x.m))}</td><td${dir}>${esc(money(s.fora?x.total:x.ser))}</td><td${dir}>${esc(money(s.fora?f:x.com))}</td><td${dir}><b>${esc(money(tot))}</b></td><td${dir}>${esc(money(acum))}</td></tr>`;}).join("")}<tr class="final"><td>Ano</td><td${dir}>${esc(money(s.fora?doAno.total:doAno.ser))}</td><td${dir}>${esc(money(s.fora?s.fora:doAno.com))}</td><td${dir}>${esc(money(r2(doAno.total+s.fora)))}</td><td${dir}></td></tr></tbody></table></div>
+      <p class="sub" style="margin:8px 0 0">${s.fora?"O que é fora da oficina já aparece em todos os meses combinados, inclusive os que ainda vão chegar. ":""}Passar da média em um mês não é problema; o que vale é o total do ano.</p></div>
+    <div class="card" style="margin-bottom:12px"><h2>Fora da oficina (mesmo MEI)</h2>
+      ${S.meiForaOk?`${S.meiFora.length?`<div class="list" style="margin-bottom:12px">${S.meiFora.map(f=>`<button type="button" class="item" data-fora="${f.id}" style="width:100%;text-align:left;background:none;border-width:0 0 1px;font:inherit;cursor:pointer"><div class="grow"><div class="t">${esc(f.descricao)}</div><div class="d">${esc("De "+nomeMes(f.inicio.slice(0,7)).toLowerCase()+(f.fim?" até "+nomeMes(f.fim.slice(0,7)).toLowerCase():", sem data para acabar")+(f.com_nota?" · com nota":" · sem nota"))}</div></div><b>${esc(brl(f.valor))}/mês</b></button>`).join("")}</div>`:`<p style="margin:0 0 12px">Tem outra atividade no mesmo MEI? Informe aqui para o limite da oficina ser descontado.</p>`}<button type="button" class="btn sec" id="nfora">${IC("plus","sm")} Adicionar</button>`:`<p style="margin:0">Para usar, rode o arquivo supabase-oficina-mei-fora.sql no SQL Editor do Supabase.</p>`}</div>
     <div class="card" style="margin-bottom:12px"><h2>Relatório mensal de receitas</h2>
       <div class="f"><label for="mei_mes">Mês</label><select id="mei_mes">${meses.map(m=>`<option value="${m}" ${m===PN.mesMei?"selected":""}>${esc(nomeMes(m))}</option>`).join("")}</select></div>
       <div class="tblwrap"><table class="dre"><tbody>${linhasMEI(doMes).map(([rot,v,f])=>v===undefined?`<tr class="grupo"><td colspan="2">${esc(rot)}</td></tr>`:`<tr class="${f===2?"final":f?"total":""}"><td>${esc(rot)}</td><td${dir}>${esc(money(v))}</td></tr>`).join("")}</tbody></table></div>
-      <p class="sub" style="margin:8px 0 0">Pela regra do MEI, este relatório é preenchido até o dia 20 do mês seguinte. Venda sem resposta conta como "sem nota". Receitas avulsas (sucata, outras) entram no comércio.</p></div>
+      <p class="sub" style="margin:8px 0 0">Pela regra do MEI, este relatório é preenchido até o dia 20 do mês seguinte. Venda sem resposta conta como "sem nota". Receitas avulsas (sucata, outras) entram no comércio.${doMes.fora?" Os serviços incluem "+esc(brl(doMes.fora))+" que não é da oficina, porque o relatório é do MEI inteiro.":""}</p></div>
     ${doAno.pend.length?`<h2 style="font-size:16px">Falta informar se saiu nota (${doAno.pend.length})</h2><div class="list">${doAno.pend.slice(0,30).map(p=>`<a class="item" href="${p.href}"><div class="grow"><div class="t">${esc(p.rot)}</div><div class="d">${esc(dataBR(p.data))}</div></div><b>${esc(brl(p.valor))}</b></a>`).join("")}</div>`:""}`;
   el.querySelectorAll("#anos [data-ano]").forEach(b=>b.onclick=()=>{PN.ano=+b.dataset.ano;redesenha();});
+  const nf=el.querySelector("#nfora");nf&&(nf.onclick=()=>formMeiFora(null,redesenha));
+  el.querySelectorAll("[data-fora]").forEach(b=>b.onclick=()=>formMeiFora(S.meiFora.find(f=>f.id===b.dataset.fora),redesenha));
   el.querySelector("#mei_mes").onchange=e=>{PN.mesMei=e.target.value;redesenha();};
   acoes.querySelector("#mei_imp").onclick=()=>imprimir(docMEI(doMes,PN.mesMei),"size:A4;margin:12mm");
 }
@@ -3451,6 +3505,7 @@ function telaBackup(v){
       if(!S.finErro)add("Lançamentos",S.lanc.slice().sort((a,b)=>String(a.data).localeCompare(b.data)).map(l=>({Tipo:l.tipo==="receita"?"receita":"despesa",Descrição:l.descricao,Categoria:l.categoria,Valor:l.valor,Vencimento:l.data,Pago:l.pago?"sim":"não","Pago em":l.pago_em,Forma:l.forma_pgto,Observações:l.obs})));
       const e=S.empresa||{};
       try{const pt=await pagina("of_patrimonio");add("Caixa, bens e empréstimos",pt.map(x=>({Tipo:x.tipo,Descrição:x.descricao,Valor:x.valor,Data:x.data})));}catch(err){}
+      if(S.meiForaOk)add("MEI fora da oficina",S.meiFora.map(f=>({Descrição:f.descricao,"Valor por mês":f.valor,"Primeiro mês":f.inicio,"Último mês":f.fim,"Com nota":f.com_nota?"sim":"não"})));
       add("Empresa",[{Nome:e.nome,"Razão social":e.razao_social,CNPJ:e.cnpj,IE:e.ie,Telefone:e.telefone,WhatsApp:e.whatsapp,"E-mail":e.email,CEP:e.cep,Endereço:e.endereco,Número:e.numero,Complemento:e.complemento,Bairro:e.bairro,Cidade:e.cidade,UF:e.uf,"Garantia padrão (dias)":e.garantia_dias,"Termo de garantia":e.termo_garantia,Rodapé:e.rodape}]);
       X.writeFile(wb,"oficina-backup-"+hojeISO()+".xlsx");
       lsSet("of_backup",new Date().toISOString());

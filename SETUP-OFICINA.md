@@ -133,6 +133,13 @@ Rode `supabase-oficina-mei.sql` (SQL Editor → New query → cole → Run). Dev
   **relatório mensal de receitas** para imprimir.
 - Limites usados: R$ 81 mil (até 2026), R$ 110 mil (2027) e R$ 140 mil (2028 em diante), conforme a LC 238/2026.
 
+### 1n. Receita do mesmo MEI que não é da oficina
+
+Rode `supabase-oficina-mei-fora.sql` (SQL Editor → New query → cole → Run). Devem aparecer **3 linhas "ok"**.
+Em **Faturamento MEI → Fora da oficina → Adicionar**, informe o valor por mês e o primeiro mês. O valor é
+descontado do limite que sobra para a oficina e entra no relatório mensal do MEI (que é do CNPJ inteiro), mas
+não aparece na DRE, no Financeiro nem nos relatórios da oficina.
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:
