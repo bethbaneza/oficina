@@ -102,6 +102,11 @@ Rode `supabase-oficina-numeracao.sql` (SQL Editor → New query → cole → Run
 Cada produto ganha um **Meu número** (0001, 0002…). Os novos recebem o número sozinhos ao salvar; ele não muda
 e não é reaproveitado. O código do fornecedor continua separado, então dois fornecedores podem usar o mesmo código.
 
+### 1j. Vencimento nas vendas e ordens de serviço
+
+Rode `supabase-oficina-vencimento.sql` (SQL Editor → New query → cole → Run). Deve aparecer **1 linha "ok"**.
+Ao escolher **Boleto / a prazo**, o app pede a data de vencimento, e o Financeiro avisa o que está vencido.
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:
