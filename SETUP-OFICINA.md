@@ -124,6 +124,15 @@ São demonstrativos gerenciais, para acompanhar a oficina. Não substituem a con
 Não precisa rodar nada. Na ordem de serviço ou na venda, toque em **Dados para a nota**: aparecem os dados do
 cliente, a descrição e o valor, cada um com um botão **Copiar**, para colar no emissor de nota do governo.
 
+### 1m. Faturamento do MEI e "emitiu nota?"
+
+Rode `supabase-oficina-mei.sql` (SQL Editor → New query → cole → Run). Devem aparecer **3 linhas "ok"**.
+- Na entrega da ordem, na venda e nas telas de cada uma, o app pergunta se **saiu nota** (serviço e peças separados).
+- A tela **Início** mostra o faturamento do ano contra o limite e avisa a partir de 80%.
+- Em **Painel, DRE e balanço → Faturamento MEI**: mês a mês, quanto ainda pode faturar, previsão de 2027 e o
+  **relatório mensal de receitas** para imprimir.
+- Limites usados: R$ 81 mil (até 2026), R$ 110 mil (2027) e R$ 140 mil (2028 em diante), conforme a LC 238/2026.
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:

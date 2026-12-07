@@ -30,5 +30,7 @@ Sistema de gestão da **Radiadores Banheza** (linha leve e linha pesada).
   (`supabase-oficina-numeracao.sql`).
 - Painel do mês, DRE e balanço gerenciais, com impressão em PDF (`supabase-oficina-resultados.sql`).
 - Dados para a nota: na ordem de serviço e na venda, campos prontos para copiar e colar em um emissor de fora.
+- Controle do MEI: anotação de nota emitida, aviso de limite de faturamento e relatório mensal de receitas
+  (`supabase-oficina-mei.sql`).
 
 Instalação: veja [SETUP-OFICINA.md](SETUP-OFICINA.md).
