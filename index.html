@@ -2392,9 +2392,10 @@ async function telaCompra(v,arg){
   if(error){v.innerHTML=`<div class="msg err">${esc(erroBanco(error))}</div><a class="btn sec" href="#/compras">Voltar</a>`;return;}
   const its=data||[];
   v.innerHTML=`<div class="ph"><div class="row"><a class="iconbtn" href="#/compras" aria-label="Voltar">${IC("arrow-left")}</a><div><p class="eyebrow" style="margin:0 0 4px">Compra</p><h1>Compra ${esc(fmtNumOS(c.numero))}</h1></div></div></div>
-    <div class="formgrid"><div class="card"><h2>Dados</h2><p style="margin:0 0 6px"><b>Fornecedor:</b> ${esc(c.fornecedor_nome||"—")}</p><p style="margin:0 0 6px"><b>Data:</b> ${esc(dataBR(c.data))}${c.nf?" · <b>NF:</b> "+esc(c.nf):""}</p><p style="margin:0 0 6px"><b>Pagamento:</b> ${esc(c.forma_pgto||"—")} · ${c.pago?"pago":"a pagar"+(c.vencimento?" até "+esc(dataBR(c.vencimento)):"")}</p>${c.obs?`<p style="margin:0;white-space:pre-line;overflow-wrap:anywhere">${esc(c.obs)}</p>`:""}
-        <div class="actbar" style="margin-top:12px">${c.pago?"":'<button class="btn primary" id="paga">Marcar como paga</button>'}<button class="btn danger" id="exc">Excluir compra</button></div></div>
+    <div class="formgrid"><div class="card"><h2>Dados</h2><p style="margin:0 0 6px"><b>Fornecedor:</b> ${esc(c.fornecedor_nome||"—")}</p><p style="margin:0 0 6px"><b>Data:</b> ${esc(dataBR(c.data))}${c.nf?" · <b>NF:</b> "+esc(c.nf):""}</p><p style="margin:0 0 6px"><b>Pagamento:</b> ${esc(c.forma_pgto||"—")} · ${c.pago?"pago"+(c.pago_em?" em "+esc(dataBR(c.pago_em)):""):"a pagar"+(c.vencimento?" até "+esc(dataBR(c.vencimento)):"")}</p>${c.obs?`<p style="margin:0;white-space:pre-line;overflow-wrap:anywhere">${esc(c.obs)}</p>`:""}
+        <div class="actbar" style="margin-top:12px">${c.pago?"":'<button class="btn primary" id="paga">Marcar como paga</button>'}<button class="btn sec" id="alt">${rotAlterar(c)}</button><button class="btn danger" id="exc">Excluir compra</button></div></div>
       <div class="card span2"><h2>Itens</h2><div class="tblwrap"><table><thead><tr><th>Descrição</th><th style="text-align:right">Qtd</th><th style="text-align:right">Custo un.</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>${its.map(i=>`<tr><td>${esc(i.descricao)}</td><td style="text-align:right">${esc(fmtQtd(i.qtd))}</td><td style="text-align:right">${esc(money(i.custo_unit))}</td><td style="text-align:right">${esc(money(r2(i.qtd*i.custo_unit)))}</td></tr>`).join("")}</tbody><tfoot><tr><td colspan="3" style="text-align:right"><b>Total</b></td><td style="text-align:right"><b>${esc(brl(c.total))}</b></td></tr></tfoot></table></div></div></div>`;
+  v.querySelector("#alt").onclick=()=>alterarData(c,()=>telaCompra(v,arg));
   const pg=v.querySelector("#paga");
   pg&&(pg.onclick=async()=>{const{data:d2,error:e2}=await supa.from("of_compras").update({pago:true,pago_em:hojeISO()}).eq("id",c.id).select().single();if(e2)return toast(erroBanco(e2));Object.assign(c,d2);toast("Compra marcada como paga.");telaCompra(v,arg);});
   v.querySelector("#exc").onclick=()=>confirma("Excluir esta compra?","As peças dela saem do estoque (ficará registrado um estorno no histórico) e a compra é apagada. Isso não pode ser desfeito.","Excluir",async()=>{
@@ -2768,6 +2769,27 @@ function quitar(m,depois){
     };
   });
 }
+/* corrigir a data de uma compra já lançada: o vencimento (se falta pagar) ou o dia em que foi paga */
+const rotAlterar=c=>c.pago?"Alterar data do pagamento":"Alterar vencimento";
+function alterarData(c,depois){
+  const pago=!!c.pago;
+  sheet(`<h2>${rotAlterar(c)}</h2>
+    <p style="margin-bottom:12px"><b>Compra ${esc(fmtNumOS(c.numero))} · ${esc(c.fornecedor_nome||"Sem fornecedor")}</b><br>${esc(brl(c.total))}</p>
+    <div class="f"><label for="ad">${pago?"Paga em":"Vence em"}</label><input id="ad" type="date" value="${esc((pago?c.pago_em:c.vencimento)||c.data||"")}"></div>
+    <div id="am"></div>
+    <div class="actbar"><button class="btn primary" id="aok">Salvar</button><button class="btn sec" id="ac">Cancelar</button></div>`,d=>{
+    const msg=t=>{d.querySelector("#am").innerHTML=`<div class="msg err">${esc(t)}</div>`;};
+    d.querySelector("#ac").onclick=closeSheet;
+    d.querySelector("#aok").onclick=async()=>{
+      const dt=d.querySelector("#ad").value;
+      if(!dt)return msg("Escolha a data.");
+      const b=d.querySelector("#aok");b.disabled=true;b.textContent="Salvando…";
+      const{data,error}=await supa.from("of_compras").update(pago?{pago_em:dt}:{vencimento:dt}).eq("id",c.id).select().single();
+      if(error){msg(erroBanco(error));b.disabled=false;b.textContent="Salvar";return;}
+      Object.assign(c,data);closeSheet();toast("Data alterada.");depois&&depois();
+    };
+  });
+}
 function detalheMov(m,depois){
   const rec=m.sent==="in";
   const lanc=m.orig==="lanc";
@@ -2775,11 +2797,12 @@ function detalheMov(m,depois){
     <p style="margin-bottom:6px">${esc(m.sub||"")}</p>
     <div class="row between" style="margin-bottom:6px"><span>Valor</span><b style="font:600 20px var(--display)">${esc(brl(m.valor))}</b></div>
     <p style="margin:0 0 12px">${m.pago?(rec?"Recebido":"Pago")+" em "+esc(dataBR(m.data))+(m.forma?" · "+esc(m.forma):""):(rec?"A receber":"A pagar")+" · "+(rec?"desde "+esc(dataBR(m.base))+(m.venc?" · vence em "+esc(dataBR(m.venc)):""):"vence em "+esc(dataBR(m.data)))}</p>
-    <div class="actbar">${m.pago?'<button class="btn sec" id="dd">Desfazer (voltar para '+(rec?"a receber":"a pagar")+')</button>':`<button class="btn primary" id="dq">${rec?"Receber":"Pagar"}</button>`}${lanc?'<button class="btn sec" id="de">Editar</button>':`<a class="btn sec" href="${esc(m.href)}" id="da">Abrir ${m.orig==="os"?"a ordem":m.orig==="venda"?"a venda":"a compra"}</a>`}<button class="btn sec" id="dx">Fechar</button></div>`,d=>{
+    <div class="actbar">${m.pago?'<button class="btn sec" id="dd">Desfazer (voltar para '+(rec?"a receber":"a pagar")+')</button>':`<button class="btn primary" id="dq">${rec?"Receber":"Pagar"}</button>`}${m.orig==="compra"?`<button class="btn sec" id="dv">${rotAlterar(m.obj)}</button>`:""}${lanc?'<button class="btn sec" id="de">Editar</button>':`<a class="btn sec" href="${esc(m.href)}" id="da">Abrir ${m.orig==="os"?"a ordem":m.orig==="venda"?"a venda":"a compra"}</a>`}<button class="btn sec" id="dx">Fechar</button></div>`,d=>{
     d.querySelector("#dx").onclick=closeSheet;
     const da=d.querySelector("#da");da&&(da.onclick=()=>closeSheet());
     const dq=d.querySelector("#dq");dq&&(dq.onclick=()=>{closeSheet();quitar(m,depois);});
     const de=d.querySelector("#de");de&&(de.onclick=()=>{closeSheet();formLancamento(m.obj.tipo,m.obj,depois);});
+    const dv=d.querySelector("#dv");dv&&(dv.onclick=()=>{closeSheet();alterarData(m.obj,depois);});
     const dd=d.querySelector("#dd");dd&&(dd.onclick=async()=>{
       const err=await marcaPago(m,{pago:false,pago_em:null});
       if(err)return toast(erroBanco(err));
