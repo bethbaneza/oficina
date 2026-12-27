@@ -5,6 +5,9 @@
 // A nota é criada como RASCUNHO (pendente, não transmitida). Só vai para a prefeitura/Sefaz quando
 // alguém toca em "Emitir agora" no app ou emite dentro do próprio Bling.
 //
+// Só existe uma conexão com o Bling, de um CNPJ. Trabalho feito pelo outro CNPJ da oficina é recusado (confereCnpj).
+// Antes de publicar, rode supabase-oficina-dois-cnpjs.sql.
+//
 // Deploy: Supabase -> Edge Functions -> Deploy a new function -> nome "oficina-bling"
 //   -> deixe "Verify JWT" LIGADO (a função confere quem é o usuário).
 // Secrets: BLING_OFICINA_CLIENT_ID e BLING_OFICINA_CLIENT_SECRET (os mesmos da função oficina-bling-callback).
@@ -129,6 +132,18 @@ async function contatoBling(empresaId: string, c: any): Promise<number> {
   return r.data.id;
 }
 
+// ---------- de qual CNPJ é o trabalho ----------
+/** O Bling conectado é de um CNPJ só. Aqui é a trava: a nota só segue se o trabalho for desse mesmo CNPJ. */
+async function confereCnpj(empresaId: string, meiId: string | null) {
+  if (!meiId) throw new Erro("Escolha, na ordem ou na venda, o CNPJ que faz este trabalho.");
+  const { data: mei } = await admin.from("of_meis").select("id,cnpj").eq("id", meiId).eq("empresa_id", empresaId).maybeSingle();
+  if (!mei || !dig(mei.cnpj)) throw new Erro("Preencha em Minha empresa o CNPJ que faz este trabalho.");
+  const { data: c } = await admin.from("of_bling_conexoes").select("conta_cnpj").eq("empresa_id", empresaId).maybeSingle();
+  const conta = dig(c?.conta_cnpj);
+  if (!conta) throw new Erro("Não foi possível saber de qual CNPJ é o Bling conectado. Desconecte e conecte de novo na tela Notas fiscais.");
+  if (conta !== dig(mei.cnpj)) throw new Erro(`O Bling conectado é do CNPJ ${fmtDoc(conta)}, mas este trabalho é do CNPJ ${fmtDoc(dig(mei.cnpj))}. Emita no emissor deste CNPJ e anote o número no app.`);
+}
+
 // ---------- ordem/venda -> nota ----------
 const nOS = (n: number) => "#" + String(n).padStart(4, "0");
 async function carregarOrigem(empresaId: string, origem: string, id: string) {
@@ -137,13 +152,13 @@ async function carregarOrigem(empresaId: string, origem: string, id: string) {
     if (!o) throw new Erro("Ordem de serviço não encontrada.");
     const { data: its } = await admin.from("of_os_itens").select("*").eq("os_id", id).order("ordem");
     const { data: cli } = await admin.from("of_clientes").select("*").eq("id", o.cliente_id).maybeSingle();
-    return { ref: "Ordem de serviço " + nOS(o.numero), extra: o.veiculo_desc || "", valido: ["pronto", "entregue"].includes(o.status), motivoInvalido: "A nota só pode ser criada depois que a ordem estiver Pronta ou Entregue.", desconto: +o.desconto || 0, its: its || [], cli };
+    return { meiId: (o.mei_id ?? null) as string | null, ref: "Ordem de serviço " + nOS(o.numero), extra: o.veiculo_desc || "", valido: ["pronto", "entregue"].includes(o.status), motivoInvalido: "A nota só pode ser criada depois que a ordem estiver Pronta ou Entregue.", desconto: +o.desconto || 0, its: its || [], cli };
   }
   const { data: v } = await admin.from("of_vendas").select("*").eq("id", id).eq("empresa_id", empresaId).maybeSingle();
   if (!v) throw new Erro("Venda não encontrada.");
   const { data: its } = await admin.from("of_vendas_itens").select("*").eq("venda_id", id).order("ordem");
   const { data: cli } = v.cliente_id ? await admin.from("of_clientes").select("*").eq("id", v.cliente_id).maybeSingle() : { data: null };
-  return { ref: "Venda " + nOS(v.numero), extra: "", valido: v.status === "concluida", motivoInvalido: "Esta venda foi cancelada.", desconto: +v.desconto || 0, its: (its || []).map((i: any) => ({ ...i, tipo: "produto" })), cli };
+  return { meiId: (v.mei_id ?? null) as string | null, ref: "Venda " + nOS(v.numero), extra: "", valido: v.status === "concluida", motivoInvalido: "Esta venda foi cancelada.", desconto: +v.desconto || 0, its: (its || []).map((i: any) => ({ ...i, tipo: "produto" })), cli };
 }
 
 async function criarNota(empresaId: string, tipo: "nfse" | "nfe", origem: string, origemId: string) {
@@ -152,6 +167,7 @@ async function criarNota(empresaId: string, tipo: "nfse" | "nfe", origem: string
   if (!emp) throw new Erro("Empresa não encontrada.");
   const o = await carregarOrigem(empresaId, origem, origemId);
   if (!o.valido) throw new Erro(o.motivoInvalido);
+  await confereCnpj(empresaId, o.meiId);
   if (!o.cli) throw new Erro(tipo === "nfe" && origem === "venda" ? "Para emitir NF-e, a venda precisa ter um cliente cadastrado, com CPF/CNPJ e endereço. Cadastre o cliente e edite a venda." : "Cliente não encontrado.");
   const falta = faltasCliente(o.cli, tipo);
   if (falta.length) throw new Erro(`Complete o cadastro de ${o.cli.razao} antes de emitir. Faltam: ${falta.join(", ")}.`);
@@ -164,7 +180,7 @@ async function criarNota(empresaId: string, tipo: "nfse" | "nfe", origem: string
   const desconto = bruto > 0 ? r2(o.desconto * (subtotal / bruto)) : 0;
 
   // reserva o lugar antes de falar com o Bling (a trava do banco impede nota duplicada, mesmo com dois toques seguidos)
-  const { data: res, error: eRes } = await admin.from("of_notas").insert({ empresa_id: empresaId, tipo, origem, origem_id: origemId, valor: r2(subtotal - desconto), situacao: "rascunho" }).select().single();
+  const { data: res, error: eRes } = await admin.from("of_notas").insert({ empresa_id: empresaId, mei_id: o.meiId, tipo, origem, origem_id: origemId, valor: r2(subtotal - desconto), situacao: "rascunho" }).select().single();
   if (eRes) throw new Erro("Já existe uma nota " + (tipo === "nfse" ? "de serviço" : "de produtos") + " para esta " + (origem === "os" ? "ordem" : "venda") + ". Veja na lista de notas fiscais.");
   try {
     let corpo: any, rota: string;
@@ -254,6 +270,10 @@ async function emitirNota(empresaId: string, id: string) {
   const n = await notaDaEmpresa(empresaId, id);
   if (!n.bling_id) throw new Erro("Esta nota ainda não existe no Bling.");
   if (!["rascunho", "rejeitada"].includes(n.situacao)) throw new Erro("Esta nota já foi enviada. Toque em Atualizar para ver a situação.");
+  // o CNPJ da ordem ou a conta conectada podem ter mudado depois do rascunho
+  const o = await carregarOrigem(empresaId, n.origem, n.origem_id);
+  if (n.mei_id && n.mei_id !== o.meiId) throw new Erro("O CNPJ deste trabalho mudou depois que o rascunho foi criado. Descarte este rascunho e crie outro.");
+  await confereCnpj(empresaId, o.meiId);
   await bling(empresaId, "POST", n.tipo === "nfe" ? `/nfe/${n.bling_id}/enviar?enviarEmail=false` : `/nfse/${n.bling_id}/enviar`);
   await admin.from("of_notas").update({ situacao: "enviando", erro: "", atualizado_em: new Date().toISOString() }).eq("id", id);
   await sleep(1500);

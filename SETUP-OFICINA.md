@@ -148,6 +148,19 @@ desconto) e vencimento. Confira os itens: os produtos desse fornecedor são reco
 existirem são cadastrados quando você tocar em **Salvar compra** (o preço de venda fica para você definir). A mesma
 nota não entra duas vezes. Só o XML é lido: PDF e nota em papel continuam sendo lançados à mão.
 
+### 1p. Dois CNPJs MEI no mesmo login
+
+Rode `supabase-oficina-dois-cnpjs.sql` (SQL Editor → New query → cole → Run). Devem aparecer **5 linhas "ok"**.
+Tudo o que já existe fica ligado ao CNPJ atual. Depois, no app:
+- **Minha empresa → CNPJs da oficina**: complete o CNPJ atual (titular e data de abertura) e adicione o segundo.
+- **Ordens, vendas e receitas avulsas**: escolha o CNPJ que de fato faz o trabalho. O app não escolhe nem troca sozinho.
+- **Emitiu nota?**: ao responder Sim, anote o número e a data. Com nota emitida, o CNPJ fica travado.
+- **Início, Painel e Financeiro**: faturado, limite e quanto falta de cada CNPJ. O que saiu sem nota também conta.
+- **Relatórios**: filtro por CNPJ. Despesas e compras são da oficina toda.
+- **Bling**: conecta uma conta, de um CNPJ só. Nota de trabalho do outro CNPJ é recusada.
+
+Cada MEI precisa ser um negócio de verdade do seu titular. Fale com um contador antes de usar o segundo CNPJ.
+
 ## 2. Liberar o seu e-mail (ANTES de criar o usuário)
 
 Use um e-mail só da oficina (não o mesmo login do Assist/H2O). No SQL Editor:

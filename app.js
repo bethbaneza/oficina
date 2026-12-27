@@ -137,7 +137,7 @@ async function lerArquivo(file){
 }
 
 /* ===================== estado e dados ===================== */
-const S={uid:null,email:"",empresa:null,clientes:[],veiculos:[],servicos:[],produtos:[],produtosErro:"",os:[],osErro:"",fornecedores:[],compras:[],vendas:[],estoqueErro:"",lanc:[],finOk:false,finErro:"",notas:[],fiscalErro:"",carregouErro:""};
+const S={uid:null,email:"",empresa:null,clientes:[],veiculos:[],servicos:[],produtos:[],produtosErro:"",os:[],osErro:"",fornecedores:[],compras:[],vendas:[],estoqueErro:"",lanc:[],finOk:false,finErro:"",notas:[],fiscalErro:"",meis:[],cnpjOk:false,carregouErro:""};
 function indexaProd(p){p._b=semAcento([p.nome,p.cod_fornecedor,p.codigo_interno,p.fornecedor,p.categoria,p.montadora,p.posicao,p.aplicacao,p.medidas,p.localizacao].join(" "));return p;}
 async function pagina(tabela){
   const out=[];
@@ -156,6 +156,7 @@ async function carregar(){
   await carregarEstoque();
   await carregarFin();
   await carregarFiscal();
+  await carregarMeis();
 }
 // produtos ficam à parte: se o arquivo supabase-oficina-produtos.sql ainda não foi rodado, o resto do app continua funcionando
 async function carregarProdutos(){
@@ -167,6 +168,8 @@ const veicDe=id=>S.veiculos.filter(v=>v.cliente_id===id);
 function erroBanco(e){
   const m=String((e&&e.message)||e||"");
   if(/of_os_fotos|bucket not found/i.test(m)&&/does not exist|could not find|schema cache|bucket not found/i.test(m))return "O espaço das fotos ainda não foi criado no banco. Rode o arquivo supabase-oficina-fotos.sql no SQL Editor do Supabase.";
+  if(/of_meis_cnpj_uk/i.test(m))return "Este CNPJ já está cadastrado na oficina.";
+  if(/of_meis|mei_id|nota_(servico|pecas)_(num|data)/i.test(m)&&/does not exist|could not find|schema cache/i.test(m))return "O cadastro dos dois CNPJs ainda não foi criado no banco. Rode o arquivo supabase-oficina-dois-cnpjs.sql no SQL Editor do Supabase.";
   if(/of_produtos_codint_uk/i.test(m))return "Número de produto repetido. Rode de novo o arquivo supabase-oficina-numeracao.sql no SQL Editor do Supabase.";
   if(/of_produtos_forn_uk/i.test(m))return "Já existe um produto com este código deste fornecedor.";
   if(/of_os_cliente_id_fkey/i.test(m))return "Este cliente tem ordens de serviço e não pode ser excluído. O histórico dele fica guardado.";
@@ -490,7 +493,7 @@ function cnpjParaCadastro(j){
   return{razao:(j.razao_social||"").trim(),fantasia:(e.nome_fantasia||"").trim(),doc:dig(e.cnpj),ie,cep:dig(e.cep),
     endereco:[e.tipo_logradouro,e.logradouro].filter(Boolean).join(" ").replace(/\s+/g," ").trim(),numero:(e.numero||"").trim(),
     complemento:(e.complemento||"").replace(/\s+/g," ").trim(),bairro:(e.bairro||"").trim(),cidade:(e.cidade&&e.cidade.nome)||"",uf,
-    celular:cel?fmtTel(cel):"",tel:fixo?fmtTel(fixo):"",email:(e.email||"").trim().toLowerCase(),situacao:e.situacao_cadastral||""};
+    celular:cel?fmtTel(cel):"",tel:fixo?fmtTel(fixo):"",email:(e.email||"").trim().toLowerCase(),situacao:e.situacao_cadastral||"",abertura:String(e.data_inicio_atividade||"").slice(0,10)};
 }
 /* linhas de informação: [rótulo, valor, ícone, ocupa 2 colunas] */
 function camposCnpj(j){
@@ -633,7 +636,7 @@ function desenhaCnpj(el,c,refazer){
   linhas(false);
   el.querySelector("#cvaz").onchange=ev=>linhas(ev.target.checked);
   const ccli=el.querySelector("#ccli");
-  ccli&&(ccli.onclick=()=>{const x=cnpjParaCadastro(j);delete x.situacao;PRE_CLI=Object.assign({tipo:"parceiro"},x);location.hash="#/clientes/novo";});
+  ccli&&(ccli.onclick=()=>{const x=cnpjParaCadastro(j);delete x.situacao;delete x.abertura;PRE_CLI=Object.assign({tipo:"parceiro"},x);location.hash="#/clientes/novo";});
   el.querySelector("#cfor").onclick=()=>{
     const redesenha=()=>desenhaCnpj(el,c,refazer);
     if(forn)return formFornecedor(forn,redesenha);
@@ -996,6 +999,135 @@ function catalogoFornecedor(v){
   });
 }
 
+/* ===================== CNPJs (MEI) da oficina =====================
+   Cada ordem, venda e receita guarda em mei_id o CNPJ que de fato fez o trabalho. Quem escolhe é sempre a pessoa:
+   o app não sugere nem troca o CNPJ por causa do limite. Sem o arquivo supabase-oficina-dois-cnpjs.sql, ou com um
+   CNPJ só, as telas funcionam como antes. */
+const SEM_MEI={id:null,sem:true};
+async function carregarMeis(){
+  try{
+    const l=await pagina("of_meis");
+    const r=await Promise.all([supa.from("of_os").select("mei_id,nota_servico_num").limit(1),supa.from("of_vendas").select("mei_id,nota_pecas_num").limit(1)]);
+    const ruim=r.find(x=>x.error);if(ruim)throw ruim.error;
+    S.meis=l.sort((a,b)=>(b.principal?1:0)-(a.principal?1:0)||String(a.criado_em).localeCompare(b.criado_em));S.cnpjOk=true;
+  }catch(e){
+    S.meis=[];S.cnpjOk=false;
+    if(!/does not exist|could not find|schema cache/i.test(String((e&&e.message)||e)))throw e;   // sem internet não é o mesmo que "arquivo não rodado"
+  }
+}
+const temDois=()=>S.cnpjOk&&S.meis.length>1;
+const meisAtivos=()=>S.meis.filter(m=>m.ativo!==false);
+const meiPorId=id=>id?S.meis.find(m=>m.id===id)||null:null;
+const meiPadrao=()=>{const a=meisAtivos();return a.length===1?a[0].id:null;};
+const nomeMei=m=>!m||m.sem?"Sem CNPJ escolhido":(m.apelido||m.titular||m.razao_social||(m.cnpj?fmtDoc(m.cnpj):"CNPJ atual"));
+/* undefined = todos os CNPJs; SEM_MEI = só o que ficou sem CNPJ */
+const doMei=(x,mei)=>mei===undefined||!temDois()||(x.mei_id||null)===mei.id;
+const meiDe=x=>!S.cnpjOk?undefined:(meiPorId(x.mei_id)||(temDois()?SEM_MEI:S.meis[0]));
+const campoMei=(id,valor,rot)=>{
+  if(!temDois())return "";
+  const l=S.meis.filter(m=>m.ativo!==false||m.id===valor);
+  return `<div class="f"><label for="${id}">${esc(rot)}</label><select id="${id}"><option value="">— Escolha o CNPJ —</option>${l.map(m=>`<option value="${esc(m.id)}" ${m.id===valor?"selected":""}>${esc(nomeMei(m)+(m.cnpj?" · "+fmtDoc(m.cnpj):""))}</option>`).join("")}</select><span class="hint" id="${id}h">Quem de fato faz o trabalho, recebe e emite a nota.</span></div>`;
+};
+const lerMei=(campo,atual)=>campo?(campo.value||null):(atual||meiPadrao());
+/* cabeçalho dos impressos: dados do CNPJ escolhido; telefone e endereço vazios usam os da oficina */
+function dadosEmp(mei){
+  const e=S.empresa||{};
+  const end=[[e.endereco,e.numero].filter(Boolean).join(", "),e.bairro,[e.cidade,e.uf].filter(Boolean).join("/")].filter(Boolean).join(" - ");
+  const d={nome:e.nome||nomeEmpresa(),razao:e.razao_social||"",cnpj:e.cnpj||"",doc:e.cnpj?"CNPJ "+fmtDoc(e.cnpj):"",fone:e.telefone||e.whatsapp||"",end};
+  if(!S.cnpjOk)return d;
+  if(mei===undefined&&temDois())return{...d,razao:"",cnpj:"",doc:meisAtivos().filter(m=>m.cnpj).map(m=>"CNPJ "+fmtDoc(m.cnpj)).join(" · ")};
+  const m=mei===undefined?S.meis[0]:mei;
+  if(!m||m.sem)return{...d,razao:"",cnpj:"",doc:""};
+  return{...d,razao:m.razao_social||"",cnpj:m.cnpj||"",doc:m.cnpj?"CNPJ "+fmtDoc(m.cnpj):"",fone:m.telefone||d.fone,end:m.endereco||d.end};
+}
+/* o que entrou no faturamento sem CNPJ escolhido: precisa aparecer, porque conta no limite de alguém */
+function semCnpj(a,b){
+  if(!temDois())return[];
+  return[...osEntregues(a,b,SEM_MEI).map(o=>({rot:"Ordem "+fmtNumOS(o.numero),valor:+o.total||0,href:"#/os/"+o.id})),
+    ...vendasFeitas(a,b,SEM_MEI).map(x=>({rot:"Venda "+fmtNumOS(x.numero),valor:+x.total||0,href:"#/vendas/"+x.id})),
+    ...avulsasMEI(a,b,SEM_MEI).map(l=>({rot:l.descricao,valor:+l.valor||0,href:"#/financeiro"}))].filter(x=>x.valor>0);
+}
+/* faturado, limite e quanto falta de cada CNPJ */
+function cartaoMeis(ano,comBotao){
+  if(S.finErro||!temDois())return "";
+  const l=S.meis.map(m=>({m,s:situacaoMEI(ano,m)})).filter(({m,s})=>m.ativo!==false||s.total>0);
+  const sem=semCnpj(ano+"-01-01",ano+"-12-31"),vSem=somaV(sem);
+  const soma=r2(l.reduce((t,{s})=>t+s.fat,0)+vSem);
+  return `<div class="card" style="margin-bottom:16px"><h2>Limite de cada CNPJ em ${ano}</h2>
+    ${l.map(({m,s},i)=>`<div data-mei="${esc(m.id)}" style="${i?"border-top:1px solid var(--n-200);padding-top:14px;":""}margin-bottom:14px">
+      <div class="row between"><b>${esc(nomeMei(m))}</b><span class="sub">${esc(m.cnpj?fmtDoc(m.cnpj):"CNPJ não informado")}${m.ativo===false?" · desativado":""}</span></div>
+      ${s.aviso?`<div class="msg ${s.nivel==="danger"?"err":"warn"}" style="margin:8px 0">${esc(s.aviso)}</div>`:""}
+      <p style="margin:6px 0 0">Faturado: <b>${esc(brl(s.fat))}</b> de ${esc(brl(s.parte))} (${Math.floor(s.pct)}%)</p>${medidorMEI(s)}
+      <p style="margin:0">Falta para o limite: <b>${esc(brl(s.falta))}</b></p>
+      ${s.meses>0&&s.meses<12?`<p class="sub" style="margin:4px 0 0">Limite proporcional: ${s.meses} ${s.meses===1?"mês":"meses"}, a partir da abertura em ${esc(dataBR(m.abertura))}.</p>`:""}
+      ${s.fora?`<p class="sub" style="margin:4px 0 0">Limite ${esc(brl(s.lim))} menos ${esc(brl(s.fora))} de fora da oficina.</p>`:""}</div>`).join("")}
+    ${sem.length?`<div class="msg err">${sem.length===1?"1 registro está":sem.length+" registros estão"} sem CNPJ escolhido e ${sem.length===1?"soma":"somam"} ${esc(brl(vSem))}. Esse valor ainda não está em nenhum dos limites acima: ${sem.slice(0,6).map(x=>`<a href="${esc(x.href)}">${esc(x.rot)}</a>`).join(", ")}${sem.length>6?"…":""}</div>`:""}
+    <p style="margin:0"><b>Oficina toda: ${esc(brl(soma))}</b></p>
+    <p class="sub" style="margin:4px 0 0">Conta tudo o que foi faturado, com ou sem nota. Se os dois CNPJs funcionarem como um negócio só, a Receita pode somar os dois.</p>
+    ${comBotao?`<p id="meipend" style="margin:8px 0 0;color:#6b4600" hidden></p>
+    <div class="actbar" style="margin-top:12px"><a class="btn sec" href="#/painel" onclick="PN.aba='mei'">${IC("chart-column","sm")} Ver relatório do MEI</a></div>`:""}</div>`;
+}
+/* trocar o CNPJ de uma venda que já existe */
+function trocaMei(x,depois){
+  sheet(`<h2>CNPJ da venda ${esc(fmtNumOS(x.numero))}</h2>${campoMei("tm",x.mei_id,"CNPJ que fez a venda")}<div id="tmm"></div><div class="actbar"><button class="btn primary" id="tmok" type="button">Salvar</button><button class="btn sec" id="tmc" type="button">Cancelar</button></div>`,d=>{
+    d.querySelector("#tmc").onclick=closeSheet;
+    d.querySelector("#tmok").onclick=async()=>{
+      const erro=t=>{d.querySelector("#tmm").innerHTML=`<div class="msg err">${esc(t)}</div>`;};
+      const id=d.querySelector("#tm").value;if(!id)return erro("Escolha o CNPJ.");
+      const{data,error}=await supa.from("of_vendas").update({mei_id:id}).eq("id",x.id).select().single();
+      if(error)return erro(erroBanco(error));
+      Object.assign(x,data);closeSheet();toast("CNPJ salvo.");depois();
+    };
+  });
+}
+/* ---------- cadastro (dentro de Minha empresa) ---------- */
+const faltaMei=m=>[!m.cnpj&&"CNPJ",!m.razao_social&&"razão social",!m.titular&&"titular",!m.abertura&&"data de abertura"].filter(Boolean);
+function pintaMeis(el){
+  if(!S.cnpjOk){el.innerHTML=`<h2>CNPJs da oficina</h2><p style="margin:0">Para usar dois CNPJs, rode o arquivo supabase-oficina-dois-cnpjs.sql no SQL Editor do Supabase.</p>`;return;}
+  const tit=meisAtivos().map(m=>semAcento(m.titular).trim()).filter(Boolean),repete=new Set(tit).size<tit.length;
+  el.innerHTML=`<h2>CNPJs da oficina</h2><p style="margin:0 0 10px;color:var(--n-600)">Em cada ordem e venda você escolhe qual CNPJ faz o trabalho.</p>
+    ${repete?`<div class="msg err">Os dois CNPJs estão com o mesmo titular. A mesma pessoa não pode ter dois MEIs. Confira o cadastro e fale com um contador.</div>`:""}
+    <div class="list" style="margin-bottom:12px">${S.meis.map(m=>{const f=faltaMei(m);return `<button type="button" class="item" data-m="${esc(m.id)}" style="width:100%;text-align:left;background:none;border-width:0 0 1px;font:inherit;cursor:pointer"><span class="avatar">${IC("building-2")}</span><div class="grow"><div class="t">${esc(nomeMei(m))}</div><div class="d">${esc([m.cnpj&&fmtDoc(m.cnpj),m.titular&&"Titular: "+m.titular,m.abertura&&"Aberto em "+dataBR(m.abertura)].filter(Boolean).join(" · "))}</div>${f.length?`<div class="d" style="color:#6b4600">Falta informar: ${esc(f.join(", "))}.</div>`:""}</div>${m.ativo===false?'<span class="badge">Desativado</span>':""}${IC("chevron-right","sm")}</button>`;}).join("")}</div>
+    ${meisAtivos().length<2?`<button type="button" class="btn sec" id="nmei">${IC("plus","sm")} Adicionar o segundo CNPJ</button>`:""}`;
+  el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>formMei(meiPorId(b.dataset.m),()=>pintaMeis(el)));
+  const n=el.querySelector("#nmei");n&&(n.onclick=()=>formMei(null,()=>pintaMeis(el)));
+}
+function formMei(item,depois){
+  const o=item||{};
+  const c=(k,rot,extra,dica)=>`<div class="f"><label for="m_${k}">${rot}</label><input id="m_${k}" value="${esc(o[k]==null?"":o[k])}" ${extra||""}>${dica?`<span class="hint">${dica}</span>`:""}</div>`;
+  sheet(`<h2>${item?"Alterar CNPJ":"Segundo CNPJ"}</h2>${item?"":`<p>Cada MEI precisa ser um negócio de verdade do seu titular. Fale com um contador antes de usar o segundo.</p>`}
+    <div class="f"><label for="m_cnpj">CNPJ</label><input id="m_cnpj" inputmode="numeric" value="${esc(o.cnpj?fmtDoc(o.cnpj):"")}"></div>
+    ${btnBuscaCnpj("m_rf","m_rfmsg","Com o CNPJ, preenche a razão social, a data de abertura e o endereço.")}
+    ${c("razao_social","Razão social")}${c("titular","Titular (nome da pessoa)")}${c("apelido","Nome curto para as telas (opcional)",'maxlength="40"',"Se ficar vazio, aparece o nome do titular.")}
+    <div class="grid2">${c("abertura","Data de abertura",'type="date"',"No ano da abertura, o limite é proporcional.")}<div class="f"><label for="m_limite">Limite por ano (opcional)</label><input id="m_limite" inputmode="decimal" value="${o.limite==null?"":esc(money(o.limite))}" placeholder="Limite da lei"><span class="hint">Vazio usa o da lei: R$ 81 mil em 2026, R$ 110 mil em 2027 e R$ 140 mil de 2028 em diante.</span></div></div>
+    <div class="grid2">${c("ie","Inscrição estadual (opcional)")}${c("telefone","Telefone (opcional)",'inputmode="tel"',"Vazio usa o da oficina.")}</div>
+    ${c("endereco","Endereço nos documentos (opcional)","","Vazio usa o da oficina.")}
+    ${item?`<label class="chk"><input type="checkbox" id="m_ativo" ${o.ativo!==false?"checked":""}> Em uso (aparece para escolher em ordens e vendas)</label>`:""}
+    <div id="mmsg"></div><div class="actbar"><button class="btn primary" id="mok" type="button">Salvar</button><button class="btn sec" id="mc" type="button">Cancelar</button></div>`,d=>{
+    ligaBuscaCnpj(d,"#m_cnpj","#m_rf","#m_rfmsg",(r,set)=>set("#m_razao_social",r.razao)+set("#m_abertura",r.abertura)+set("#m_ie",r.ie)+set("#m_endereco",[[r.endereco,r.numero].filter(Boolean).join(", "),r.bairro,[r.cidade,r.uf].filter(Boolean).join("/")].filter(Boolean).join(" - ")));
+    d.querySelector("#mc").onclick=closeSheet;
+    d.querySelector("#mok").onclick=async()=>{
+      const g=k=>d.querySelector("#m_"+k).value.trim(),erro=t=>{d.querySelector("#mmsg").innerHTML=`<div class="msg err">${esc(t)}</div>`;};
+      const cnpj=dig(g("cnpj")),lim=g("limite")?parseMoney(g("limite")):null,at=d.querySelector("#m_ativo"),ativo=at?at.checked:true;
+      if(!cnpjValido(cnpj))return erro("Confira o CNPJ: são 14 números.");
+      if(S.meis.some(m=>m.cnpj===cnpj&&m!==item))return erro("Este CNPJ já está cadastrado na oficina.");
+      if(!g("razao_social"))return erro("Digite a razão social.");
+      if(!g("titular"))return erro("Digite o nome do titular.");
+      if(!g("abertura"))return erro("Escolha a data de abertura.");
+      if(lim!=null&&!(lim>0))return erro("Confira o limite: use apenas números, como 81.000,00, ou deixe vazio.");
+      if(!ativo&&!S.meis.some(m=>m!==item&&m.ativo!==false))return erro("A oficina precisa de pelo menos um CNPJ em uso.");
+      if(ativo&&S.meis.filter(m=>m!==item&&m.ativo!==false).length>1)return erro("Já existem dois CNPJs em uso. Desative um deles antes.");
+      const obj={cnpj,razao_social:g("razao_social"),titular:g("titular"),apelido:g("apelido"),abertura:g("abertura"),limite:lim==null?null:r2(lim),ie:g("ie"),telefone:g("telefone"),endereco:g("endereco"),ativo};
+      const b=d.querySelector("#mok");b.disabled=true;b.textContent="Salvando…";
+      const{data,error}=await(item?supa.from("of_meis").update(obj).eq("id",item.id).select().single():supa.from("of_meis").insert(obj).select().single());
+      if(error){b.disabled=false;b.textContent="Salvar";return erro(erroBanco(error));}
+      if(item)Object.assign(item,data);else S.meis.push(data);
+      if(data.principal){const r=await supa.from("of_empresas").update({razao_social:data.razao_social,cnpj:data.cnpj,ie:data.ie}).eq("id",S.empresa.id).select().single();if(!r.error)S.empresa=r.data;}
+      closeSheet();toast("CNPJ salvo.");depois();
+    };
+  });
+}
+
 /* ===================== minha empresa ===================== */
 function telaEmpresa(v){
   const e=S.empresa||{};
@@ -1005,10 +1137,11 @@ function telaEmpresa(v){
     <div id="msg"></div>
     <div class="formgrid">
     <div class="card"><h2>Identificação</h2>
-      ${campo("nome","Nome da oficina")}${campo("razao_social","Razão social")}
+      ${campo("nome","Nome da oficina")}${S.cnpjOk?"":`${campo("razao_social","Razão social")}
       <div class="grid2">${campo("cnpj","CNPJ",'inputmode="numeric"')}${campo("ie","Inscrição estadual")}</div>
-      ${btnBuscaCnpj("e_rf","e_rfmsg","Com o CNPJ, preenche razão social, endereço e contato.")}
+      ${btnBuscaCnpj("e_rf","e_rfmsg","Com o CNPJ, preenche razão social, endereço e contato.")}`}
     </div>
+    <div class="card" id="cnpjs"></div>
     <div class="card"><h2>Contato</h2>
       <div class="grid2">${campo("telefone","Telefone",'inputmode="tel"')}${campo("whatsapp","WhatsApp",'inputmode="tel"')}</div>
       ${campo("email","E-mail",'type="email"')}
@@ -1022,17 +1155,17 @@ function telaEmpresa(v){
     </div>
     </div>
     <div class="actbar" style="margin-top:16px"><button class="btn primary" id="salvar">Salvar</button></div>`;
-  ligaCep(v,"e");
+  ligaCep(v,"e");pintaMeis(v.querySelector("#cnpjs"));
   ligaBuscaCnpj(v,"#e_cnpj","#e_rf","#e_rfmsg",(r,set)=>set("#e_nome",r.fantasia||r.razao)+set("#e_razao_social",r.razao)+set("#e_ie",r.ie)+set("#e_telefone",r.tel||r.celular)+set("#e_whatsapp",r.celular)+set("#e_email",r.email)+set("#e_cep",fmtCep(r.cep))+set("#e_endereco",r.endereco)+set("#e_numero",r.numero)+set("#e_complemento",r.complemento)+set("#e_bairro",r.bairro)+set("#e_cidade",r.cidade)+set("#e_uf",r.uf));
   v.querySelector("#salvar2").onclick=()=>v.querySelector("#salvar").click();
   v.querySelector("#salvar").onclick=async()=>{
     const g=k=>v.querySelector("#e_"+k).value.trim();
     const msg=t=>{v.querySelector("#msg").innerHTML=`<div class="msg err">${esc(t)}</div>`;window.scrollTo(0,0);};
     if(!g("nome"))return msg("Digite o nome da oficina.");
-    const cnpj=dig(g("cnpj"));if(cnpj&&cnpj.length!==14&&cnpj.length!==11)return msg("O CNPJ tem 14 números. Confira o que foi digitado.");
+    const cnpj=S.cnpjOk?"":dig(g("cnpj"));if(cnpj&&cnpj.length!==14&&cnpj.length!==11)return msg("O CNPJ tem 14 números. Confira o que foi digitado.");
     const gd=parseInt(g("garantia_dias"),10);if(!isFinite(gd)||gd<0)return msg("Informe a garantia padrão em dias. Exemplo: 90.");
     if(!S.empresa||!S.empresa.id)return msg("Não foi possível carregar os dados da empresa. Recarregue a página.");
-    const obj={nome:g("nome"),razao_social:g("razao_social"),cnpj,ie:g("ie"),telefone:g("telefone"),whatsapp:g("whatsapp"),email:g("email"),cep:dig(g("cep")),endereco:g("endereco"),numero:g("numero"),complemento:g("complemento"),bairro:g("bairro"),cidade:g("cidade"),uf:g("uf").toUpperCase(),garantia_dias:gd,termo_garantia:v.querySelector("#e_termo_garantia").value.trim(),rodape:v.querySelector("#e_rodape").value.trim()};
+    const obj={nome:g("nome"),...(S.cnpjOk?{}:{razao_social:g("razao_social"),cnpj,ie:g("ie")}),telefone:g("telefone"),whatsapp:g("whatsapp"),email:g("email"),cep:dig(g("cep")),endereco:g("endereco"),numero:g("numero"),complemento:g("complemento"),bairro:g("bairro"),cidade:g("cidade"),uf:g("uf").toUpperCase(),garantia_dias:gd,termo_garantia:v.querySelector("#e_termo_garantia").value.trim(),rodape:v.querySelector("#e_rodape").value.trim()};
     const b=v.querySelector("#salvar");b.disabled=true;b.textContent="Salvando…";
     const{data,error}=await supa.from("of_empresas").update(obj).eq("id",S.empresa.id).select().single();
     b.disabled=false;b.textContent="Salvar";
@@ -1107,7 +1240,7 @@ function telaOS(v){
   };
   const badgeSt=o=>`<span class="badge ${COR_ST[o.status]}">${esc(NOME_ST[o.status]||o.status)}</span>`;
   const extra=o=>atrasada(o)?'<span class="badge crit">Atrasada</span>':emGarantia(o)?`<span class="badge good">Garantia até ${esc(dataBR(o.garantia_ate))}</span>`:o.tipo==="retorno"?'<span class="badge warn">Retorno</span>':"";
-  const card=o=>`<a class="ocard" href="#/os/${esc(o.id)}"><div class="row between"><span class="n">${esc(fmtNumOS(o.numero))}</span>${extra(o)}</div><div class="c">${esc(cliN(o))}</div>${o.veiculo_desc?`<div class="v">${esc(o.veiculo_desc)}</div>`:""}${o.defeito?`<div class="v">${esc(o.defeito.length>80?o.defeito.slice(0,80)+"…":o.defeito)}</div>`:""}<div class="row between" style="margin-top:6px"><span class="sub">${o.prazo_em?"Prazo "+esc(dataBR(o.prazo_em)):"Entrada "+esc(dataBR(o.entrada_em))}</span><b>${o.total>0?esc(brl(o.total)):""}</b></div></a>`;
+  const card=o=>`<a class="ocard" href="#/os/${esc(o.id)}"><div class="row between"><span class="n">${esc(fmtNumOS(o.numero))}</span>${extra(o)}</div><div class="c">${esc(cliN(o))}</div>${o.veiculo_desc?`<div class="v">${esc(o.veiculo_desc)}</div>`:""}${o.defeito?`<div class="v">${esc(o.defeito.length>80?o.defeito.slice(0,80)+"…":o.defeito)}</div>`:""}<div class="row between" style="margin-top:6px"><span class="sub">${o.prazo_em?"Prazo "+esc(dataBR(o.prazo_em)):"Entrada "+esc(dataBR(o.entrada_em))}${temDois()?" · "+esc(nomeMei(meiDe(o))):""}</span><b>${o.total>0?esc(brl(o.total)):""}</b></div></a>`;
   const desenha=()=>{
     const lista=sel().sort((a,b)=>b.numero-a.numero);
     v.querySelector("#cont").textContent=lista.length+(lista.length===1?" ordem de serviço":" ordens de serviço");
@@ -1115,12 +1248,12 @@ function telaOS(v){
     if(!lista.length){v.querySelector("#lista").innerHTML=`<div class="empty"><p>Nenhuma ordem de serviço encontrada.</p></div>`;return;}
     const quadro=FO.st==="abertas";
     const mostra=lista.slice(0,300);
-    const mob=`<div class="list only-mob">${mostra.map(o=>`<a class="item" href="#/os/${esc(o.id)}"><span class="avatar">${IC((ST_FLUXO.find(z=>z[0]===o.status)||["","","clipboard-list"])[2])}</span><div class="grow"><div class="t">${esc(fmtNumOS(o.numero))} · ${esc(cliN(o))}</div><div class="d">${esc([o.veiculo_desc,o.defeito].filter(Boolean).join(" · ")||"Sem detalhes")}</div><div class="badges">${badgeSt(o)}${extra(o)}</div></div><b style="white-space:nowrap">${o.total>0?esc(brl(o.total)):""}</b></a>`).join("")}</div>`;
+    const mob=`<div class="list only-mob">${mostra.map(o=>`<a class="item" href="#/os/${esc(o.id)}"><span class="avatar">${IC((ST_FLUXO.find(z=>z[0]===o.status)||["","","clipboard-list"])[2])}</span><div class="grow"><div class="t">${esc(fmtNumOS(o.numero))} · ${esc(cliN(o))}</div><div class="d">${esc([temDois()&&nomeMei(meiDe(o)),o.veiculo_desc,o.defeito].filter(Boolean).join(" · ")||"Sem detalhes")}</div><div class="badges">${badgeSt(o)}${extra(o)}</div></div><b style="white-space:nowrap">${o.total>0?esc(brl(o.total)):""}</b></a>`).join("")}</div>`;
     let desk;
     if(quadro){
       desk=`<div class="board only-desk">${ST_FLUXO.slice(0,5).map(([k,n,ic])=>{const ds=lista.filter(o=>o.status===k).sort((a,b)=>(a.prazo_em||"9999").localeCompare(b.prazo_em||"9999")||a.numero-b.numero);return `<div class="col"><h3><span>${IC(ic,"sm")} ${esc(n)}</span><span class="badge">${ds.length}</span></h3>${ds.map(card).join("")||'<p class="sub" style="margin:4px">Nenhuma</p>'}</div>`;}).join("")}</div>`;
     }else{
-      desk=`<div class="tblwrap only-desk"><table class="tbl-click"><thead><tr><th>Nº</th><th>Cliente</th><th>Veículo ou máquina</th><th>Entrada</th><th>Prazo</th><th>Situação</th><th style="text-align:right">Total</th></tr></thead><tbody>${mostra.map(o=>`<tr data-os="${esc(o.id)}"><td><b>${esc(fmtNumOS(o.numero))}</b></td><td>${esc(cliN(o))}</td><td>${esc(o.veiculo_desc)}</td><td style="white-space:nowrap">${esc(dataBR(o.entrada_em))}</td><td style="white-space:nowrap">${esc(dataBR(o.prazo_em))}</td><td>${badgeSt(o)} ${extra(o)}</td><td style="text-align:right;white-space:nowrap">${o.total>0?esc(brl(o.total)):"—"}</td></tr>`).join("")}</tbody></table></div>`;
+      desk=`<div class="tblwrap only-desk"><table class="tbl-click"><thead><tr><th>Nº</th><th>Cliente</th><th>Veículo ou máquina</th><th>Entrada</th><th>Prazo</th><th>Situação</th><th style="text-align:right">Total</th></tr></thead><tbody>${mostra.map(o=>`<tr data-os="${esc(o.id)}"><td><b>${esc(fmtNumOS(o.numero))}</b></td><td>${esc(cliN(o))}${temDois()?`<br><span class="sub">${esc(nomeMei(meiDe(o)))}</span>`:""}</td><td>${esc(o.veiculo_desc)}</td><td style="white-space:nowrap">${esc(dataBR(o.entrada_em))}</td><td style="white-space:nowrap">${esc(dataBR(o.prazo_em))}</td><td>${badgeSt(o)} ${extra(o)}</td><td style="text-align:right;white-space:nowrap">${o.total>0?esc(brl(o.total)):"—"}</td></tr>`).join("")}</tbody></table></div>`;
     }
     v.querySelector("#lista").innerHTML=mob+desk+(lista.length>300&&!quadro?`<p class="lead" style="margin-top:10px">Mostrando 300 de ${lista.length}. Use a busca para achar as demais.</p>`:"");
     v.querySelectorAll("#lista tr[data-os]").forEach(tr=>tr.onclick=()=>{location.hash="#/os/"+tr.dataset.os;});
@@ -1164,14 +1297,13 @@ function imprimir(html,paginaCss){
   Promise.race([Promise.all(imgs),new Promise(z=>setTimeout(z,2000))]).then(()=>setTimeout(()=>window.print(),60));
 }
 function docOS(o,c,itens){
-  const e=S.empresa||{};
+  const e=S.empresa||{},d=dadosEmp(meiDe(o));
   const sub=totalItens(itens),desc=r2(+o.desconto||0),total=r2(Math.max(0,sub-desc));
   const orc=["entrada","orcamento","recusado"].includes(o.status);
-  const end=[[e.endereco,e.numero].filter(Boolean).join(", "),e.bairro,[e.cidade,e.uf].filter(Boolean).join("/")].filter(Boolean).join(" - ");
   const cEnd=c?[[c.endereco,c.numero].filter(Boolean).join(", "),c.bairro,[c.cidade,c.uf].filter(Boolean).join("/")].filter(Boolean).join(" - "):"";
   const lin=itens.filter(i=>String(i.descricao).trim());
   return `<div class="pdoc">
-    <div class="ph1">${logoDoc()}<div class="pinfo"><div class="emp">${esc(e.nome||nomeEmpresa())}</div>${e.razao_social?`<div>${esc(e.razao_social)}</div>`:""}<div>${esc([e.cnpj&&"CNPJ "+fmtDoc(e.cnpj),e.telefone||e.whatsapp].filter(Boolean).join(" · "))}</div><div>${esc(end)}</div></div>
+    <div class="ph1">${logoDoc()}<div class="pinfo"><div class="emp">${esc(d.nome)}</div>${d.razao?`<div>${esc(d.razao)}</div>`:""}<div>${esc([d.doc,d.fone].filter(Boolean).join(" · "))}</div><div>${esc(d.end)}</div></div>
       <div class="num"><div class="t">${orc?"ORÇAMENTO":"ORDEM DE SERVIÇO"}</div><div class="n">${esc(fmtNumOS(o.numero))}</div><div>Entrada: ${esc(dataBR(o.entrada_em))}</div>${o.prazo_em?`<div>Prazo: ${esc(dataBR(o.prazo_em))}</div>`:""}</div></div>
     <div class="bx"><b>Cliente:</b> ${esc(c?c.razao:"")}${c&&c.doc?` · ${esc(fmtDoc(c.doc))}`:""}<br>${esc([c&&fmtTel(c.celular||c.tel),cEnd].filter(Boolean).join(" · "))}</div>
     <div class="bx"><b>Veículo / equipamento:</b> ${esc(o.veiculo_desc||"—")} · Linha ${esc(nomeLinha(o.linha).toLowerCase())}</div>
@@ -1199,7 +1331,7 @@ function docEtiqueta(o,c,pos=0){
 }
 
 /* ---------- dados para a nota: para copiar e colar num emissor de fora (NFS-e do governo etc.) ---------- */
-function dadosNota({ref,veiculo,data,desconto,itens,cliente:c,nomeAvulso}){
+function dadosNota({ref,veiculo,data,desconto,itens,cliente:c,nomeAvulso,mei}){
   const copias=[];
   const linha=(rot,mostra,copia)=>mostra?`<div class="dn"><div><span>${esc(rot)}</span><b>${esc(mostra)}</b></div><button class="btn sec sm" type="button" data-c="${copias.push(String(copia||mostra))-1}" aria-label="Copiar ${esc(rot.toLowerCase())}">Copiar</button></div>`:"";
   const dinheiro=(rot,n)=>linha(rot,brl(n),money(n).replace(/\./g,""));   // copia sem "R$" e sem ponto de milhar
@@ -1209,7 +1341,7 @@ function dadosNota({ref,veiculo,data,desconto,itens,cliente:c,nomeAvulso}){
   const bruto=totalItens(its),desc=Math.min(r2(+desconto||0),bruto);
   const descServ=bruto>0?r2(desc*totalItens(serv)/bruto):0,descPec=r2(desc-descServ);
 
-  let h=`<h2>Dados para a nota</h2><p>Toque em <b>Copiar</b> e cole no emissor.</p><h3 class="dnh">Cliente</h3>`;
+  let h=`<h2>Dados para a nota</h2><p>Toque em <b>Copiar</b> e cole no emissor.</p>${!temDois()?"":!mei||mei.sem?'<div class="msg err">Escolha primeiro o CNPJ que faz este trabalho.</div>':`<div class="msg info">Emita no emissor de <b>${esc(nomeMei(mei))}</b>, CNPJ ${esc(mei.cnpj?fmtDoc(mei.cnpj):"não informado")}.</div>`}<h3 class="dnh">Cliente</h3>`;
   if(c){
     const tel=c.celular||c.tel||"";
     h+=linha("CPF / CNPJ",c.doc?fmtDoc(c.doc):"",dig(c.doc||""))+linha("Nome / razão social",c.razao)+linha("Inscrição estadual",c.ie)
@@ -1238,18 +1370,50 @@ function dadosNota({ref,veiculo,data,desconto,itens,cliente:c,nomeAvulso}){
 }
 
 /* ---------- saiu nota fiscal? (controle do MEI) ---------- */
-const selNota=(id,rot,v)=>`<div class="f"><label for="${id}">${rot}</label><select id="${id}"><option value="">Responder depois</option><option value="s" ${v===true?"selected":""}>Sim, emiti</option><option value="n" ${v===false?"selected":""}>Não emiti</option></select></div>`;
+const extraNota=(id,num,data)=>`<div class="grid2"><div class="f"><label for="${id}n">Número da nota</label><input id="${id}n" value="${esc(num||"")}"></div><div class="f"><label for="${id}d">Data da nota</label><input id="${id}d" type="date" value="${esc(data||hojeISO())}"></div></div>`;
+const selNota=(id,rot,v,num,data)=>`<div class="f"><label for="${id}">${rot}</label><select id="${id}"><option value="">Responder depois</option><option value="s" ${v===true?"selected":""}>Sim, emiti</option><option value="n" ${v===false?"selected":""}>Não emiti</option></select></div>${S.cnpjOk?`<div id="${id}x" ${v===true?"":"hidden"}>${extraNota(id,num,data)}</div>`:""}`;
 const lerNota=s=>s==="s"?true:s==="n"?false:null;
+/* mostra número e data só quando a resposta é "Sim, emiti" */
+const ligaSelNota=(raiz,id)=>{const s=raiz.querySelector("#"+id),x=raiz.querySelector("#"+id+"x");if(s&&x)s.onchange=()=>{x.hidden=s.value!=="s";};};
+const lerSelNota=(raiz,id,campo)=>{
+  const s=raiz.querySelector("#"+id);if(!s)return{};
+  const v=lerNota(s.value),r={[campo]:v};
+  if(S.cnpjOk){r[campo+"_num"]=v?raiz.querySelector("#"+id+"n").value.trim():"";r[campo+"_data"]=v?(raiz.querySelector("#"+id+"d").value||null):null;}
+  return r;
+};
+const linhaNota=(campo,o)=>!S.cnpjOk||o[campo]!==true?"":`<div class="row between" style="margin:0 0 10px"><span class="sub">${esc([o[campo+"_num"]?"Nota nº "+o[campo+"_num"]:"Número da nota não informado",dataBR(o[campo+"_data"])].filter(Boolean).join(" · "))}</span><button class="btn sec sm" type="button" data-numnota="${campo}">${o[campo+"_num"]?"Alterar":"Informar"}</button></div>`;
+const temNota=(o,origem)=>o.nota_servico===true||o.nota_pecas===true||S.notas.some(n=>n.origem===origem&&n.origem_id===o.id&&n.situacao!=="cancelada");
 const botoesNota=(campo,rot,v)=>`<div class="simnao"><span>${rot}</span><div>${[["s","Sim",true],["n","Não",false]].map(([k,n,b])=>`<button type="button" data-nota="${campo}" data-v="${k}" class="${v===b?"on":""}" aria-pressed="${v===b}">${n}</button>`).join("")}</div></div>`;
 function ligaNota(raiz,tabela,obj,depois){
-  raiz.querySelectorAll("[data-nota]").forEach(b=>b.onclick=async()=>{
-    const campo=b.dataset.nota,val=b.dataset.v==="s";
-    const{data,error}=await supa.from(tabela).update({[campo]:val}).eq("id",obj.id).select().single();
-    if(error)return toast(erroBanco(error));
-    obj[campo]=val;
+  const grava=async patch=>{
+    if(S.cnpjOk&&obj.mei_id)patch.mei_id=obj.mei_id;   // a nota fica anotada junto com o CNPJ que está na tela
+    const{data,error}=await supa.from(tabela).update(patch).eq("id",obj.id).select().single();
+    if(error){toast(erroBanco(error));return false;}
+    Object.assign(obj,patch);
     const lista=tabela==="of_os"?S.os:S.vendas,i=lista.findIndex(z=>z.id===obj.id);if(i>=0)lista[i]=data;
-    toast("Anotado.");depois();
+    toast("Anotado.");depois();return true;
+  };
+  const pede=campo=>{
+    const mei=meiDe(obj);
+    if(mei&&mei.sem)return toast("Escolha primeiro o CNPJ que faz este trabalho.");
+    sheet(`<h2>Nota emitida</h2>${temDois()?`<p>Emitida pelo CNPJ de <b>${esc(nomeMei(mei))}</b>${mei.cnpj?" ("+esc(fmtDoc(mei.cnpj))+")":""}.</p>`:""}${extraNota("nn",obj[campo+"_num"],obj[campo+"_data"])}<div id="nnm"></div><div class="actbar"><button class="btn primary" id="nnok" type="button">Salvar</button><button class="btn sec" id="nnc" type="button">Cancelar</button></div>`,d=>{
+      d.querySelector("#nnc").onclick=closeSheet;
+      d.querySelector("#nnok").onclick=async()=>{
+        const dt=d.querySelector("#nnd").value;
+        if(!dt){d.querySelector("#nnm").innerHTML='<div class="msg err">Escolha a data da nota.</div>';return;}
+        if(await grava({[campo]:true,[campo+"_num"]:d.querySelector("#nnn").value.trim(),[campo+"_data"]:dt}))closeSheet();
+      };
+    });
+  };
+  raiz.querySelectorAll("[data-nota]").forEach(b=>b.onclick=()=>{
+    const campo=b.dataset.nota,val=b.dataset.v==="s";
+    if(!S.cnpjOk)return grava({[campo]:val});
+    if(val)return pede(campo);
+    const limpa=()=>grava({[campo]:false,[campo+"_num"]:"",[campo+"_data"]:null});
+    if(obj[campo+"_num"])return confirma("Marcar como não emitida?","O número da nota anotado aqui será apagado. A nota em si não é cancelada.","Marcar como não emitida",limpa);
+    limpa();
   });
+  raiz.querySelectorAll("[data-numnota]").forEach(b=>b.onclick=()=>pede(b.dataset.numnota));
 }
 
 /* ---------- tela da ordem de serviço ---------- */
@@ -1264,7 +1428,7 @@ async function telaOrdem(v,arg){
     const orig=par.get("retorno")?osPorId(par.get("retorno")):null;
     const vei=orig?S.veiculos.find(x=>x.id===orig.veiculo_id):S.veiculos.find(x=>x.id===par.get("veiculo"));
     const cid=orig?orig.cliente_id:(vei?vei.cliente_id:(par.get("cliente")||null));
-    o={id:null,numero:null,cliente_id:cid,veiculo_id:vei?vei.id:null,veiculo_desc:orig?orig.veiculo_desc:descVeic(vei),linha:orig?orig.linha:(vei?vei.linha:"leve"),tipo:orig?"retorno":"normal",os_origem_id:orig?orig.id:null,status:"entrada",entrada_em:hojeOk,prazo_em:null,defeito:"",condicao:"",diagnostico:"",obs_internas:"",desconto:0,total:0,garantia_dias:+(S.empresa&&S.empresa.garantia_dias)||0,garantia_ate:null,aprovado_em:null,aprovado_por:"",pronto_em:null,entregue_em:null,forma_pgto:"",pago:false};
+    o={id:null,numero:null,cliente_id:cid,veiculo_id:vei?vei.id:null,veiculo_desc:orig?orig.veiculo_desc:descVeic(vei),linha:orig?orig.linha:(vei?vei.linha:"leve"),tipo:orig?"retorno":"normal",os_origem_id:orig?orig.id:null,status:"entrada",entrada_em:hojeOk,prazo_em:null,defeito:"",condicao:"",diagnostico:"",obs_internas:"",desconto:0,total:0,garantia_dias:+(S.empresa&&S.empresa.garantia_dias)||0,garantia_ate:null,aprovado_em:null,aprovado_por:"",pronto_em:null,entregue_em:null,forma_pgto:"",pago:false,mei_id:orig&&orig.mei_id||meiPadrao()};
   }else{
     const x=osPorId(idRaw);
     if(!x){v.innerHTML=`<div class="empty"><p>Ordem de serviço não encontrada.</p><a class="btn sec" href="#/os">Voltar</a></div>`;return;}
@@ -1291,6 +1455,7 @@ async function telaOrdem(v,arg){
           <div class="f"><label for="o_tipo">Tipo</label><select id="o_tipo"><option value="normal">Serviço normal</option><option value="retorno">Retorno em garantia</option></select></div></div>
       </div>
       <div class="card"><h2>Entrada</h2>
+        ${campoMei("o_mei",o.mei_id,"CNPJ que faz o serviço")}
         <div class="grid2"><div class="f"><label for="o_ent">Data de entrada</label><input id="o_ent" type="date"></div><div class="f"><label for="o_prazo">Prazo prometido</label><input id="o_prazo" type="date"></div></div>
         <div class="f"><label for="o_def">Defeito relatado pelo cliente</label><textarea id="o_def" placeholder="Ex.: esquentando, vazando água pela colmeia…"></textarea></div>
         <div class="f"><label for="o_cond">Condição e acessórios na chegada</label><textarea id="o_cond" placeholder="Ex.: veio com tampa, sem hélice, amassado do lado esquerdo…"></textarea></div>
@@ -1311,6 +1476,9 @@ async function telaOrdem(v,arg){
   /* campos */
   q("#o_linha").value=o.linha;q("#o_tipo").value=o.tipo;q("#o_ent").value=o.entrada_em||"";q("#o_prazo").value=o.prazo_em||"";
   q("#o_def").value=o.defeito;q("#o_cond").value=o.condicao;q("#o_diag").value=o.diagnostico;q("#o_int").value=o.obs_internas;q("#o_gar").value=o.garantia_dias;
+  const selMei=q("#o_mei");if(selMei)selMei.onchange=()=>{o.mei_id=selMei.value||null;};
+  /* com nota emitida, o CNPJ não muda: a nota já saiu por ele */
+  const travaMei=()=>{if(!selMei)return;const t=!!o.mei_id&&temNota(o,"os");selMei.disabled=t;if(t)selMei.value=o.mei_id;q("#o_meih").textContent=t?"Já tem nota por este CNPJ. Para trocar, marque antes que a nota não foi emitida.":"Quem de fato faz o trabalho, recebe e emite a nota.";};
   const titulo=()=>{q("#h1").textContent=novo&&!o.id?"Nova ordem de serviço":"Ordem de serviço "+fmtNumOS(o.numero);q("#eyb").textContent=o.tipo==="retorno"?"Retorno em garantia":"Oficina";};
   titulo();
   const desenhaBanner=()=>{
@@ -1420,6 +1588,7 @@ async function telaOrdem(v,arg){
     o.linha=q("#o_linha").value;o.tipo=q("#o_tipo").value;o.entrada_em=q("#o_ent").value||hojeISO();o.prazo_em=q("#o_prazo").value||null;
     o.defeito=q("#o_def").value.trim();o.condicao=q("#o_cond").value.trim();o.diagnostico=q("#o_diag").value.trim();o.obs_internas=q("#o_int").value.trim();
     o.garantia_dias=Math.max(0,parseInt(q("#o_gar").value,10)||0);
+    if(S.cnpjOk)o.mei_id=lerMei(selMei,o.mei_id);
   };
   const efeitos=(antes,novoSt)=>{
     const agora=new Date().toISOString();
@@ -1432,6 +1601,7 @@ async function telaOrdem(v,arg){
     if(salvando)return null;
     lerForm();msg("");
     if(!cliId){msg("Escolha o cliente na lista.");return null;}
+    if(temDois()&&!o.mei_id){msg("Escolha o CNPJ que faz o serviço.");return null;}
     if(o.prazo_em&&o.prazo_em<o.entrada_em){msg("O prazo prometido não pode ser antes da data de entrada.");return null;}
     for(const i of itens){
       if(!String(i.descricao).trim()){msg("Preencha a descrição de todos os itens ou remova os que estiverem vazios.");return null;}
@@ -1446,7 +1616,7 @@ async function telaOrdem(v,arg){
     efeitos(antes,o.status);
     o.total=r2(Math.max(0,sub-r2(+o.desconto||0)));
     const x=veicDe(cliId).find(z=>z.id===o.veiculo_id);if(x)o.veiculo_desc=descVeic(x);
-    const obj={cliente_id:cliId,veiculo_id:o.veiculo_id||null,veiculo_desc:o.veiculo_desc||"",linha:o.linha,tipo:o.tipo,os_origem_id:o.tipo==="retorno"?(o.os_origem_id||null):null,status:o.status,entrada_em:o.entrada_em,prazo_em:o.prazo_em,defeito:o.defeito,condicao:o.condicao,diagnostico:o.diagnostico,obs_internas:o.obs_internas,desconto:r2(+o.desconto||0),total:o.total,garantia_dias:o.garantia_dias,garantia_ate:o.garantia_ate||null,aprovado_em:o.aprovado_em||null,aprovado_por:o.aprovado_por||"",pronto_em:o.pronto_em||null,entregue_em:o.entregue_em||null,forma_pgto:o.forma_pgto||"",pago:!!o.pago,...(S.finOk?{pago_em:o.pago?(o.pago_em||null):null}:{}),...(S.vencOk?{vencimento:o.vencimento||null}:{}),...(S.meiOk?{nota_servico:o.nota_servico??null,nota_pecas:o.nota_pecas??null}:{})};
+    const obj={cliente_id:cliId,veiculo_id:o.veiculo_id||null,veiculo_desc:o.veiculo_desc||"",linha:o.linha,tipo:o.tipo,os_origem_id:o.tipo==="retorno"?(o.os_origem_id||null):null,status:o.status,entrada_em:o.entrada_em,prazo_em:o.prazo_em,defeito:o.defeito,condicao:o.condicao,diagnostico:o.diagnostico,obs_internas:o.obs_internas,desconto:r2(+o.desconto||0),total:o.total,garantia_dias:o.garantia_dias,garantia_ate:o.garantia_ate||null,aprovado_em:o.aprovado_em||null,aprovado_por:o.aprovado_por||"",pronto_em:o.pronto_em||null,entregue_em:o.entregue_em||null,forma_pgto:o.forma_pgto||"",pago:!!o.pago,...(S.finOk?{pago_em:o.pago?(o.pago_em||null):null}:{}),...(S.vencOk?{vencimento:o.vencimento||null}:{}),...(S.meiOk?{nota_servico:o.nota_servico??null,nota_pecas:o.nota_pecas??null}:{}),...(S.cnpjOk?{mei_id:o.mei_id||null,nota_servico_num:o.nota_servico_num||"",nota_servico_data:o.nota_servico_data||null,nota_pecas_num:o.nota_pecas_num||"",nota_pecas_data:o.nota_pecas_data||null}:{})};
     salvando=true;["#salvar","#salvar2"].forEach(s=>{const b=q(s);if(b){b.disabled=true;}});
     try{
       const{data,error}=await(o.id?supa.from("of_os").update(obj).eq("id",o.id).select().single():supa.from("of_os").insert(obj).select().single());
@@ -1497,7 +1667,7 @@ async function telaOrdem(v,arg){
   const temValor=pecas=>itens.some(i=>(i.tipo==="produto")===pecas&&(+i.qtd)*(+i.preco_unit)>0);
   const notaHtml=()=>{
     if(!S.meiOk||!o.id||!["pronto","entregue"].includes(o.status)||!(+o.total>0))return "";
-    const h=(temValor(false)?botoesNota("nota_servico","Nota do serviço",o.nota_servico):"")+(temValor(true)?botoesNota("nota_pecas","Nota das peças",o.nota_pecas):"");
+    const h=(temValor(false)?botoesNota("nota_servico","Nota do serviço",o.nota_servico)+linhaNota("nota_servico",o):"")+(temValor(true)?botoesNota("nota_pecas","Nota das peças",o.nota_pecas)+linhaNota("nota_pecas",o):"");
     return h?`<div class="f" id="notasn" style="margin:0 0 14px"><label>Emitiu nota fiscal?</label>${h}</div>`:"";
   };
   const desenhaAnd=()=>{
@@ -1520,7 +1690,7 @@ async function telaOrdem(v,arg){
       ${fiscalHtml()}
       <div class="f" style="margin:0"><label for="o_st">Mudar a situação manualmente</label><div class="row"><select id="o_st" style="flex:1">${Object.keys(NOME_ST).map(k=>`<option value="${k}" ${k===st?"selected":""}>${esc(NOME_ST[k])}</option>`).join("")}</select><button class="btn sec sm" id="a_set" type="button">Aplicar</button></div></div>`;
     const on=(id,fn)=>{const e=q(id);if(e)e.onclick=fn;};
-    ligaNota(q("#and"),"of_os",o,desenhaAnd);
+    ligaNota(q("#and"),"of_os",o,desenhaAnd);travaMei();
     on("#a_wpp",()=>abreWpp({status:"orcamento"},()=>msgOrcamento(o,cli(),itens),"Situação: orçamento enviado."));
     on("#a_env",()=>depoisSalvar({status:"orcamento"},"Situação: orçamento enviado."));
     on("#a_apr",()=>pergunta("Como o cliente aprovou?",`<div class="f"><label for="pa">Forma de aprovação</label><select id="pa">${FORMAS_APROV.map(f=>`<option>${esc(f)}</option>`).join("")}</select></div>`,"Registrar aprovação",d=>{depoisSalvar({status:"aprovado",aprovado_por:d.querySelector("#pa").value},"Orçamento aprovado.");}));
@@ -1529,14 +1699,14 @@ async function telaOrdem(v,arg){
     on("#a_pro",()=>depoisSalvar({status:"pronto"},"Serviço pronto."));
     on("#a_wpp2",()=>abreWpp(null,()=>msgPronto(o,cli())));
     on("#a_ent",()=>{
-      pergunta("Entregar ao cliente",`<div class="f"><label for="pf">Forma de pagamento</label><select id="pf">${FORMAS_PGTO.map(f=>`<option>${esc(f)}</option>`).join("")}</select></div><label class="chk"><input type="checkbox" id="pp" checked> Já foi pago</label>${campoVenc("pv",o.vencimento,S.vencOk)}${S.meiOk?(temValor(false)?selNota("pns","Emitiu a nota do serviço?",o.nota_servico):"")+(temValor(true)?selNota("pnp","Emitiu a nota das peças?",o.nota_pecas):""):""}<div id="pmsgv"></div><p style="margin:8px 0 0">A garantia de ${+o.garantia_dias||0} dias começa hoje.</p>`,"Confirmar entrega",d=>{
+      if(temDois()&&!o.mei_id)return msg("Escolha o CNPJ que faz o serviço antes de entregar.");
+      pergunta("Entregar ao cliente",`<div class="f"><label for="pf">Forma de pagamento</label><select id="pf">${FORMAS_PGTO.map(f=>`<option>${esc(f)}</option>`).join("")}</select></div><label class="chk"><input type="checkbox" id="pp" checked> Já foi pago</label>${campoVenc("pv",o.vencimento,S.vencOk)}${S.meiOk?(temValor(false)?selNota("pns","Emitiu a nota do serviço?",o.nota_servico,o.nota_servico_num,o.nota_servico_data):"")+(temValor(true)?selNota("pnp","Emitiu a nota das peças?",o.nota_pecas,o.nota_pecas_num,o.nota_pecas_data):""):""}<div id="pmsgv"></div><p style="margin:8px 0 0">A garantia de ${+o.garantia_dias||0} dias começa hoje.</p>`,"Confirmar entrega",d=>{
         const pg=d.querySelector("#pp").checked,forma=d.querySelector("#pf").value,venc=pg?null:(d.querySelector("#pv").value||null);
         if(!pg&&S.vencOk&&exigeVenc(forma)&&!venc){d.querySelector("#pmsgv").innerHTML='<div class="msg err">Informe a data de vencimento.</div>';return false;}
-        const notas={},ns=d.querySelector("#pns"),np=d.querySelector("#pnp");
-        if(ns)notas.nota_servico=lerNota(ns.value);if(np)notas.nota_pecas=lerNota(np.value);
+        const notas={...lerSelNota(d,"pns","nota_servico"),...lerSelNota(d,"pnp","nota_pecas")};
         depoisSalvar({status:"entregue",forma_pgto:forma,pago:pg,pago_em:pg?hojeISO():null,vencimento:venc,...notas},"Entrega registrada.");
       });
-      ligaVenc(document,"#pf","#pp","#pv");
+      ligaVenc(document,"#pf","#pp","#pv");ligaSelNota(document,"pns");ligaSelNota(document,"pnp");
     });
     on("#a_venc",()=>editaVencimento("of_os",o,desenhaAnd));
     ["nfse","nfe"].forEach(t=>on("#n_"+t,()=>criarNotaApp(t,"os",o.id,desenhaAnd,async()=>!!(await salvar(null,true)))));
@@ -1549,7 +1719,7 @@ async function telaOrdem(v,arg){
   const dadosDoc=()=>{lerForm();const sub=totalItens(itens);const x={...o};if(semCobr)x.desconto=sub;x.total=r2(Math.max(0,sub-(+x.desconto||0)));return x;};
   q("#imp").onclick=async()=>{if(!o.id){const r=await depoisSalvar(null,"Ordem salva.");if(!r)return;}imprimir(docOS(dadosDoc(),cli(),itens),"size:A4;margin:12mm");};
   q("#etq").onclick=async()=>{if(!o.id){const r=await depoisSalvar(null,"Ordem salva.");if(!r)return;}escolheEtiqueta(dadosDoc(),cli());};
-  q("#dnf").onclick=()=>{const x=dadosDoc();dadosNota({ref:x.numero?"Ordem de serviço "+fmtNumOS(x.numero):"Ordem de serviço",veiculo:x.veiculo_desc,data:fmtData(x.entregue_em||x.pronto_em||new Date()),desconto:x.desconto,itens,cliente:cli()});};
+  q("#dnf").onclick=()=>{const x=dadosDoc();dadosNota({ref:x.numero?"Ordem de serviço "+fmtNumOS(x.numero):"Ordem de serviço",veiculo:x.veiculo_desc,data:fmtData(x.entregue_em||x.pronto_em||new Date()),desconto:x.desconto,itens,cliente:cli(),mei:meiDe(x)});};
   const ex=q("#excluir");
   ex&&(ex.onclick=()=>confirma("Excluir esta ordem de serviço?","Os itens dela também serão apagados e isso não pode ser desfeito. Se o serviço foi cancelado, é melhor mudar a situação para Cancelado.","Excluir",async()=>{
     const eDev=await sincronizaEstoqueOS(o.id,o.numero,"cancelado",[]);   // devolve ao estoque as peças que já tinham sido baixadas
@@ -2062,10 +2232,10 @@ function novaCompra(v){
     casar();
     const novos=itens.filter(i=>i.nota&&i.novo).length,dif=r2(totalItens(itens.filter(i=>i.nota))-n.total);
     const folga=Math.max(0.05,n.itens.reduce((s,i)=>s+i.qtd*0.005,0));
-    const meu=dig((S.empresa||{}).cnpj);
+    const meus=(S.cnpjOk?S.meis.map(m=>m.cnpj):[dig((S.empresa||{}).cnpj)]).filter(Boolean);
     q("#xmlinfo").innerHTML=`<div class="msg info" style="margin:12px 0 0">Nota ${esc(n.numero)} de ${esc(n.emit.nome)}: ${n.itens.length} item(ns), ${n.itens.length-novos} já cadastrado(s) e ${novos} novo(s). Confira e toque em <b>Salvar compra</b>.<br>Se o fornecedor já existe com outro nome, escolha-o no campo Fornecedor: os produtos são procurados de novo.</div>`
       +(n.total&&Math.abs(dif)>folga?`<div class="msg warn" style="margin:8px 0 0">A soma dos itens (${esc(brl(totalItens(itens.filter(i=>i.nota))))}) é diferente do total da nota (${esc(brl(n.total))}). Confira os custos.</div>`:"")
-      +(meu&&n.dest&&meu!==n.dest?`<div class="msg warn" style="margin:8px 0 0">Esta nota não foi emitida para o CNPJ da oficina.</div>`:"")
+      +(meus.length&&n.dest&&!meus.includes(n.dest)?`<div class="msg warn" style="margin:8px 0 0">Esta nota não foi emitida para o CNPJ da oficina.</div>`:"")
       +(n.parcelas.length>1?`<div class="msg warn" style="margin:8px 0 0">A nota tem ${n.parcelas.length} parcelas. O Financeiro guarda uma data só (a primeira); as outras ficaram anotadas em Observações.</div>`:"");
   };
   q("#xmlbt").onclick=()=>q("#xmlarq").click();
@@ -2137,15 +2307,15 @@ function telaVendas(v){
     v.querySelector("#cont").textContent=lista.length+(lista.length===1?" venda":" vendas");
     if(!lista.length){v.querySelector("#lista").innerHTML=`<div class="empty"><p>${S.vendas.length?"Nenhuma venda encontrada.":"Nenhuma venda registrada. Use para vender produtos prontos no balcão, sem ordem de serviço."}</p>${S.vendas.length?"":'<a class="btn primary" href="#/vendas/novo">Nova venda</a>'}</div>`;return;}
     const mostra=lista.slice(0,200);
-    v.querySelector("#lista").innerHTML=`<div class="list">${mostra.map(x=>`<a class="item" href="#/vendas/${esc(x.id)}"><span class="avatar">${IC("shopping-cart")}</span><div class="grow"><div class="t">Venda ${esc(fmtNumOS(x.numero))} · ${esc(x.cliente_nome||"Cliente do balcão")}</div><div class="d">${esc(dataBR(x.data))}${x.forma_pgto?" · "+esc(x.forma_pgto):""}</div></div>${x.status==="cancelada"?'<span class="badge crit">Cancelada</span>':x.pago?"":'<span class="badge warn">A receber</span>'}<b style="white-space:nowrap${x.status==="cancelada"?";text-decoration:line-through":""}">${esc(brl(x.total))}</b></a>`).join("")}</div>`+(lista.length>200?`<p class="lead" style="margin-top:10px">Mostrando 200 de ${lista.length}. Use a busca.</p>`:"");
+    v.querySelector("#lista").innerHTML=`<div class="list">${mostra.map(x=>`<a class="item" href="#/vendas/${esc(x.id)}"><span class="avatar">${IC("shopping-cart")}</span><div class="grow"><div class="t">Venda ${esc(fmtNumOS(x.numero))} · ${esc(x.cliente_nome||"Cliente do balcão")}</div><div class="d">${esc(dataBR(x.data))}${x.forma_pgto?" · "+esc(x.forma_pgto):""}${temDois()?" · "+esc(nomeMei(meiDe(x))):""}</div></div>${x.status==="cancelada"?'<span class="badge crit">Cancelada</span>':x.pago?"":'<span class="badge warn">A receber</span>'}<b style="white-space:nowrap${x.status==="cancelada"?";text-decoration:line-through":""}">${esc(brl(x.total))}</b></a>`).join("")}</div>`+(lista.length>200?`<p class="lead" style="margin-top:10px">Mostrando 200 de ${lista.length}. Use a busca.</p>`:"");
   };
   v.querySelector("#q").oninput=e=>{FV2.q=e.target.value;desenha();};
   desenha();
 }
 function docVenda(x,its,c){
-  const e=S.empresa||{};
+  const e=S.empresa||{},d=dadosEmp(meiDe(x));
   const sub=totalItens(its.map(i=>({qtd:i.qtd,preco_unit:i.preco_unit})));
-  return `<div class="pdoc"><div class="ph1">${logoDoc()}<div class="pinfo"><div class="emp">${esc(e.nome||nomeEmpresa())}</div>${e.razao_social?`<div>${esc(e.razao_social)}</div>`:""}<div>${esc([e.cnpj&&"CNPJ "+fmtDoc(e.cnpj),e.telefone||e.whatsapp].filter(Boolean).join(" · "))}</div></div><div class="num"><div class="t">RECIBO DE VENDA</div><div class="n">${esc(fmtNumOS(x.numero))}</div><div>Data: ${esc(dataBR(x.data))}</div></div></div>
+  return `<div class="pdoc"><div class="ph1">${logoDoc()}<div class="pinfo"><div class="emp">${esc(d.nome)}</div>${d.razao?`<div>${esc(d.razao)}</div>`:""}<div>${esc([d.doc,d.fone].filter(Boolean).join(" · "))}</div>${temDois()&&d.end?`<div>${esc(d.end)}</div>`:""}</div><div class="num"><div class="t">RECIBO DE VENDA</div><div class="n">${esc(fmtNumOS(x.numero))}</div><div>Data: ${esc(dataBR(x.data))}</div></div></div>
     <div class="bx"><b>Cliente:</b> ${esc(x.cliente_nome||"Cliente do balcão")}${c&&c.doc?` · ${esc(fmtDoc(c.doc))}`:""}</div>
     <table class="pt"><thead><tr><th>Descrição</th><th style="width:60px;text-align:right">Qtd</th><th style="width:90px;text-align:right">Unitário</th><th style="width:100px;text-align:right">Total</th></tr></thead><tbody>${its.map(i=>`<tr><td>${esc(i.descricao)}</td><td style="text-align:right">${esc(fmtQtd(i.qtd))}</td><td style="text-align:right">${esc(money(i.preco_unit))}</td><td style="text-align:right">${esc(money(r2(i.qtd*i.preco_unit)))}</td></tr>`).join("")}</tbody><tfoot>${+x.desconto>0?`<tr><td colspan="3" style="text-align:right">Subtotal</td><td style="text-align:right">${esc(money(sub))}</td></tr><tr><td colspan="3" style="text-align:right">Desconto</td><td style="text-align:right">-${esc(money(x.desconto))}</td></tr>`:""}<tr class="tt"><td colspan="3" style="text-align:right">TOTAL</td><td style="text-align:right">R$ ${esc(money(x.total))}</td></tr></tfoot></table>
     <div class="bx sm"><b>Pagamento:</b> ${esc(x.forma_pgto||"—")} · ${x.pago?"pago":"a receber"+esc(txtVenc(x))}</div>${e.rodape?`<div class="rod">${esc(e.rodape)}</div>`:""}</div>`;
@@ -2163,15 +2333,16 @@ async function telaVenda(v,arg){
   const its=(data||[]).map(i=>({...i,qtd:+i.qtd,preco_unit:+i.preco_unit}));
   v.innerHTML=`<div class="ph"><div class="row"><a class="iconbtn" href="#/vendas" aria-label="Voltar">${IC("arrow-left")}</a><div><p class="eyebrow" style="margin:0 0 4px">Balcão</p><h1>Venda ${esc(fmtNumOS(x.numero))}</h1></div></div><div class="actbar"><button class="btn sec" id="imp">${IC("printer","sm")} Imprimir recibo</button>${x.status==="concluida"?`<button class="btn sec" id="dnf">${IC("file-text","sm")} Dados para a nota</button>`:""}</div></div>
     ${x.status==="cancelada"?'<div class="msg err">Venda cancelada. As peças voltaram para o estoque.</div>':""}
-    <div class="formgrid"><div class="card"><h2>Dados</h2><p style="margin:0 0 6px"><b>Cliente:</b> ${esc(x.cliente_nome||"Cliente do balcão")}</p><p style="margin:0 0 6px"><b>Data:</b> ${esc(dataBR(x.data))}</p><p style="margin:0 0 6px"><b>Pagamento:</b> ${esc(x.forma_pgto||"—")} · ${x.pago?"pago":"a receber"+esc(txtVenc(x))}</p>${x.obs?`<p style="margin:0">${esc(x.obs)}</p>`:""}
+    <div class="formgrid"><div class="card"><h2>Dados</h2><p style="margin:0 0 6px"><b>Cliente:</b> ${esc(x.cliente_nome||"Cliente do balcão")}</p><p style="margin:0 0 6px"><b>Data:</b> ${esc(dataBR(x.data))}</p><p style="margin:0 0 6px"><b>Pagamento:</b> ${esc(x.forma_pgto||"—")} · ${x.pago?"pago":"a receber"+esc(txtVenc(x))}</p>${temDois()?`<p style="margin:0 0 6px"><b>CNPJ:</b> ${esc(nomeMei(meiDe(x)))}${x.status!=="concluida"?"":x.mei_id&&temNota(x,"venda")?'<br><span class="sub">Já tem nota por este CNPJ. Para trocar, marque antes que a nota não foi emitida.</span>':` <button class="btn sec sm" id="tmei" type="button">${x.mei_id?"Trocar":"Escolher"}</button>`}</p>`:""}${x.obs?`<p style="margin:0">${esc(x.obs)}</p>`:""}
         <div class="actbar" style="margin-top:12px">${x.status==="concluida"&&!x.pago?'<button class="btn primary" id="recebi">Marcar como recebida</button>':""}${x.status==="concluida"&&!x.pago&&S.vencOk?`<button class="btn sec" id="venc">${x.vencimento?"Alterar vencimento":"Informar vencimento"}</button>`:""}${x.status==="concluida"?'<button class="btn danger" id="canc">Cancelar venda</button>':""}</div>
-        ${S.meiOk&&x.status==="concluida"?`<div id="notasn" style="margin-top:12px">${botoesNota("nota_pecas","Emitiu nota fiscal?",x.nota_pecas)}</div>`:""}
+        ${S.meiOk&&x.status==="concluida"?`<div id="notasn" style="margin-top:12px">${botoesNota("nota_pecas","Emitiu nota fiscal?",x.nota_pecas)}${linhaNota("nota_pecas",x)}</div>`:""}
 ${x.status==="concluida"&&!S.fiscalErro&&its.some(i=>i.produto_id)?(()=>{const n=notaDe("nfe","venda",x.id);return n?`<p style="margin:12px 0 0">NF-e: <span class="badge ${SIT_NOTA[n.situacao][1]}">${SIT_NOTA[n.situacao][0]}</span>${n.numero?" · nº "+esc(n.numero):""} <a href="#/fiscal">Ver</a></p>`:`<div class="actbar" style="margin-top:12px"><button class="btn sec" id="nfe">${IC("file-text","sm")} Criar NF-e (Bling)</button></div>`;})():""}</div>
       <div class="card span2"><h2>Itens</h2><div class="tblwrap"><table><thead><tr><th>Descrição</th><th style="text-align:right">Qtd</th><th style="text-align:right">Preço un.</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>${its.map(i=>`<tr><td>${esc(i.descricao)}</td><td style="text-align:right">${esc(fmtQtd(i.qtd))}</td><td style="text-align:right">${esc(money(i.preco_unit))}</td><td style="text-align:right">${esc(money(r2(i.qtd*i.preco_unit)))}</td></tr>`).join("")}</tbody><tfoot>${+x.desconto>0?`<tr><td colspan="3" style="text-align:right">Desconto</td><td style="text-align:right">-${esc(money(x.desconto))}</td></tr>`:""}<tr><td colspan="3" style="text-align:right"><b>Total</b></td><td style="text-align:right"><b>${esc(brl(x.total))}</b></td></tr></tfoot></table></div></div></div>`;
   v.querySelector("#imp").onclick=()=>imprimir(docVenda(x,its,x.cliente_id?cliPorId(x.cliente_id):null),"size:A4;margin:12mm");
   ligaNota(v,"of_vendas",x,()=>telaVenda(v,arg));
+  const tm=v.querySelector("#tmei");tm&&(tm.onclick=()=>trocaMei(x,()=>telaVenda(v,arg)));
   const dn=v.querySelector("#dnf");
-  dn&&(dn.onclick=()=>dadosNota({ref:"Venda "+fmtNumOS(x.numero),data:dataBR(x.data),desconto:x.desconto,itens:its.map(i=>({...i,tipo:"produto"})),cliente:x.cliente_id?cliPorId(x.cliente_id):null,nomeAvulso:x.cliente_nome}));
+  dn&&(dn.onclick=()=>dadosNota({ref:"Venda "+fmtNumOS(x.numero),data:dataBR(x.data),desconto:x.desconto,itens:its.map(i=>({...i,tipo:"produto"})),cliente:x.cliente_id?cliPorId(x.cliente_id):null,nomeAvulso:x.cliente_nome,mei:meiDe(x)}));
   const rc=v.querySelector("#recebi");
   rc&&(rc.onclick=async()=>{const{data:d2,error:e2}=await supa.from("of_vendas").update({pago:true,pago_em:hojeISO()}).eq("id",x.id).select().single();if(e2)return toast(erroBanco(e2));Object.assign(x,d2);toast("Venda marcada como recebida.");telaVenda(v,arg);});
   const bv=v.querySelector("#venc");bv&&(bv.onclick=()=>editaVencimento("of_vendas",x,()=>telaVenda(v,arg)));
@@ -2194,6 +2365,7 @@ function novaVenda(v){
       <div class="card"><h2>Cliente</h2>
         <div class="f"><label for="v_cli">Cliente (opcional)</label><input id="v_cli" placeholder="Busque um cliente cadastrado ou digite um nome" autocomplete="off"><div class="pickbox" id="v_cll" hidden></div><span class="hint">Deixe em branco para "Cliente do balcão".</span></div>
         <div class="f"><label for="v_data">Data da venda</label><input id="v_data" type="date" value="${hojeISO()}"></div>
+        ${campoMei("v_mei",meiPadrao(),"CNPJ que faz a venda")}
       </div>
       <div class="card"><h2>Pagamento</h2>
         <div class="f"><label for="v_forma">Forma de pagamento</label><select id="v_forma"><option value="">—</option>${FORMAS_PGTO.map(f=>`<option>${esc(f)}</option>`).join("")}</select></div>
@@ -2215,20 +2387,22 @@ function novaVenda(v){
   };
   const softTot=()=>{const t=q("#vtotal");if(t)t.textContent=brl(r2(Math.max(0,totalItens(itens)-desconto)));const s=q("#tot .totbox .row b");if(s)s.textContent=brl(totalItens(itens));};
   editorItens(q("#ed"),itens,{rotulo:"Preço un. (R$)",campo:"preco_venda",avulso:true,avisoEstoque:true,onChange:()=>{if(q("#v_desc"))softTot();else tot();}});
-  ligaVenc(v,"#v_forma","#v_pago","#v_venc",()=>q("#v_data").value);
+  ligaVenc(v,"#v_forma","#v_pago","#v_venc",()=>q("#v_data").value);ligaSelNota(v,"v_nota");
   ligaPickerCliente(q("#v_cli"),q("#v_cll"),c=>{cliId=c.id;},()=>{cliId=null;});
   const salvar=async()=>{
     if(salvando)return;msg("");
     const e0=validaItens(itens,"preço");if(e0)return msg(e0);
     const sub=totalItens(itens);
     if(desconto<0||desconto>sub)return msg("O desconto não pode ser maior que o subtotal.");
+    const meiV=lerMei(q("#v_mei"),null);
+    if(temDois()&&!meiV)return msg("Escolha o CNPJ que faz a venda.");
     const pagaV=q("#v_pago").checked,vencV=pagaV?null:(q("#v_venc").value||null);
     if(!pagaV&&S.vencOk&&exigeVenc(q("#v_forma").value)&&!vencV)return msg("Informe a data de vencimento.");
     const nomeCliente=cliId?nomeCli(cliPorId(cliId)):q("#v_cli").value.trim();
     salvando=true;["#salvar","#salvar2"].forEach(s=>q(s).disabled=true);
     let venda=null;
     try{
-      const r1=await supa.from("of_vendas").insert({cliente_id:cliId,cliente_nome:nomeCliente,data:q("#v_data").value||hojeISO(),desconto:r2(desconto),total:r2(Math.max(0,sub-desconto)),forma_pgto:q("#v_forma").value,pago:pagaV,obs:q("#v_obs").value.trim(),...(S.vencOk?{vencimento:vencV}:{}),...(S.meiOk?{nota_pecas:lerNota(q("#v_nota").value)}:{})}).select().single();
+      const r1=await supa.from("of_vendas").insert({cliente_id:cliId,cliente_nome:nomeCliente,data:q("#v_data").value||hojeISO(),desconto:r2(desconto),total:r2(Math.max(0,sub-desconto)),forma_pgto:q("#v_forma").value,pago:pagaV,obs:q("#v_obs").value.trim(),...(S.vencOk?{vencimento:vencV}:{}),...(S.meiOk?lerSelNota(v,"v_nota","nota_pecas"):{}),...(S.cnpjOk?{mei_id:meiV}:{})}).select().single();
       if(r1.error)throw r1.error;
       venda=r1.data;
       const rows=itens.map((i,n)=>{const p=i.produto_id&&prodPorId(i.produto_id);return{id:i.id,venda_id:venda.id,produto_id:i.produto_id||null,descricao:String(i.descricao).trim(),qtd:i.qtd,preco_unit:i.preco_unit,custo_unit:p&&p.preco_custo!=null?+p.preco_custo:null,ordem:n};});
@@ -2286,17 +2460,17 @@ function movimentos(){
   S.os.forEach(o=>{
     if(o.status!=="entregue"||!(+o.total>0))return;
     const ent=diaLocal(o.entregue_em)||o.entrada_em;
-    r.push({k:"os:"+o.id,sent:"in",orig:"os",id:o.id,desc:"Ordem de serviço "+fmtNumOS(o.numero)+" · "+cn(o.cliente_id),sub:o.veiculo_desc||"",valor:+o.total,pago:!!o.pago,data:o.pago?(o.pago_em||ent):(o.vencimento||ent),venc:o.vencimento||"",base:ent,forma:o.forma_pgto||"",href:"#/os/"+o.id,obj:o});
+    r.push({k:"os:"+o.id,sent:"in",orig:"os",id:o.id,desc:"Ordem de serviço "+fmtNumOS(o.numero)+" · "+cn(o.cliente_id),sub:[o.veiculo_desc,temDois()&&nomeMei(meiDe(o))].filter(Boolean).join(" · "),valor:+o.total,pago:!!o.pago,data:o.pago?(o.pago_em||ent):(o.vencimento||ent),venc:o.vencimento||"",base:ent,forma:o.forma_pgto||"",href:"#/os/"+o.id,obj:o});
   });
   S.vendas.forEach(x=>{
     if(x.status!=="concluida"||!(+x.total>0))return;
-    r.push({k:"venda:"+x.id,sent:"in",orig:"venda",id:x.id,desc:"Venda "+fmtNumOS(x.numero)+" · "+(x.cliente_nome||"Cliente do balcão"),sub:"Balcão",valor:+x.total,pago:!!x.pago,data:x.pago?(x.pago_em||x.data):(x.vencimento||x.data),venc:x.vencimento||"",base:x.data,forma:x.forma_pgto||"",href:"#/vendas/"+x.id,obj:x});
+    r.push({k:"venda:"+x.id,sent:"in",orig:"venda",id:x.id,desc:"Venda "+fmtNumOS(x.numero)+" · "+(x.cliente_nome||"Cliente do balcão"),sub:"Balcão"+(temDois()?" · "+nomeMei(meiDe(x)):""),valor:+x.total,pago:!!x.pago,data:x.pago?(x.pago_em||x.data):(x.vencimento||x.data),venc:x.vencimento||"",base:x.data,forma:x.forma_pgto||"",href:"#/vendas/"+x.id,obj:x});
   });
   S.compras.forEach(c=>{
     if(!(+c.total>0))return;
     r.push({k:"compra:"+c.id,sent:"out",orig:"compra",id:c.id,desc:"Compra "+fmtNumOS(c.numero)+" · "+(c.fornecedor_nome||"Sem fornecedor"),sub:c.nf?"NF "+c.nf:"Mercadoria",valor:+c.total,pago:!!c.pago,data:c.pago?(c.pago_em||c.data):(c.vencimento||c.data),base:c.data,forma:c.forma_pgto||"",href:"#/compras/"+c.id,obj:c});
   });
-  S.lanc.forEach(l=>r.push({k:"lanc:"+l.id,sent:l.tipo==="receita"?"in":"out",orig:"lanc",id:l.id,desc:l.descricao,sub:l.categoria||(l.tipo==="receita"?"Receita avulsa":"Despesa"),valor:+l.valor,pago:!!l.pago,data:l.pago?(l.pago_em||l.data):l.data,base:l.data,forma:l.forma_pgto||"",obj:l}));
+  S.lanc.forEach(l=>r.push({k:"lanc:"+l.id,sent:l.tipo==="receita"?"in":"out",orig:"lanc",id:l.id,desc:l.descricao,sub:(l.categoria||(l.tipo==="receita"?"Receita avulsa":"Despesa"))+(l.tipo==="receita"&&temDois()?" · "+nomeMei(meiDe(l)):""),valor:+l.valor,pago:!!l.pago,data:l.pago?(l.pago_em||l.data):l.data,base:l.data,forma:l.forma_pgto||"",obj:l}));
   return r;
 }
 async function marcaPago(m,patch){
@@ -2376,6 +2550,7 @@ function formLancamento(tipo,l,depois){
     <div class="f"><label for="ld">Descrição</label><input id="ld" value="${esc(o.descricao)}" placeholder="${desp?"Ex.: Aluguel da oficina":"Ex.: Venda de sucata de cobre"}"></div>
     <div class="grid2"><div class="f"><label for="lc">Categoria</label><input id="lc" list="lcl" value="${esc(o.categoria)}" placeholder="Escolha ou digite"><datalist id="lcl">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div>
       <div class="f"><label for="lv">Valor (R$)</label><input id="lv" inputmode="decimal" value="${o.valor===""?"":esc(money(o.valor))}" placeholder="0,00"></div></div>
+    ${desp?"":campoMei("lmei",o.mei_id||meiPadrao(),"CNPJ que recebe")}
     <div class="f"><label for="ldt">${desp?"Vence em":"Data prevista"}</label><input id="ldt" type="date" value="${esc(o.data)}"></div>
     <label class="chk"><input type="checkbox" id="lp" ${o.pago?"checked":""}> ${desp?"Já foi paga":"Já foi recebida"}</label>
     <div id="lpw" ${o.pago?"":"hidden"}><div class="grid2"><div class="f"><label for="lf">Forma</label><select id="lf"><option value="">—</option>${FORMAS_REAL.map(f=>`<option ${o.forma_pgto===f?"selected":""}>${esc(f)}</option>`).join("")}</select></div>
@@ -2395,7 +2570,9 @@ function formLancamento(tipo,l,depois){
       const data=g("#ldt");if(!data)return msg("Escolha a data.");
       const pago=d.querySelector("#lp").checked;const pdt=g("#lpd");
       if(pago&&!pdt)return msg("Escolha a data do pagamento.");
-      const base={tipo,descricao:g("#ld"),categoria:g("#lc"),valor:r2(v),data,pago,pago_em:pago?pdt:null,forma_pgto:pago?g("#lf"):"",obs:g("#lo")};
+      const meiL=desp?null:lerMei(d.querySelector("#lmei"),o.mei_id);
+      if(!desp&&temDois()&&!meiL)return msg("Escolha o CNPJ que recebe.");
+      const base={...(S.cnpjOk?{mei_id:meiL}:{}),tipo,descricao:g("#ld"),categoria:g("#lc"),valor:r2(v),data,pago,pago_em:pago?pdt:null,forma_pgto:pago?g("#lf"):"",obs:g("#lo")};
       const b=d.querySelector("#ls");b.disabled=true;b.textContent="Salvando…";
       try{
         if(l){
@@ -2447,7 +2624,8 @@ function telaFinanceiro(v){
       <div class="kpi"><b>${esc(brl(somaV(pagP)))}</b><span>A pagar (${pagP.length})${venc.length?" · "+venc.length+" vencida"+(venc.length>1?"s":""):""}</span></div>
     </div>
     <div class="chips" id="chips"><button class="chip ${FIN.aba==="receber"?"on":""}" data-a="receber">A receber (${recP.length})</button><button class="chip ${FIN.aba==="pagar"?"on":""}" data-a="pagar">A pagar (${pagP.length})</button><button class="chip ${FIN.aba==="extrato"?"on":""}" data-a="extrato">Extrato de ${esc(nomeMes(FIN.mes).split(" ")[0].toLowerCase())} (${doMes.length})</button></div>
-    <div id="lista"></div>`;
+    <div id="lista"></div>
+    ${temDois()?`<div style="margin-top:20px">${cartaoMeis(+FIN.mes.slice(0,4))}</div>`:""}`;
   const refaz=()=>telaFinanceiro(v);
   const linha=(m,modo)=>{
     const rec=m.sent==="in";
@@ -2481,8 +2659,8 @@ let PN={mes:null,aba:"painel"};
 const COR_SERIE=["#0050d1","#d9730d"];   // ordens de serviço, balcão
 const ABAS_PN=[["painel","Painel"],["mei","Faturamento MEI"],["dre","DRE"],["balanco","Balanço"]];
 const noIntervalo=(d,a,b)=>!!d&&d>=a&&d<=b;
-const osEntregues=(a,b)=>S.os.filter(o=>o.status==="entregue"&&noIntervalo(diaLocal(o.entregue_em),a,b));
-const vendasFeitas=(a,b)=>S.vendas.filter(x=>x.status==="concluida"&&noIntervalo(x.data,a,b));
+const osEntregues=(a,b,mei)=>S.os.filter(o=>o.status==="entregue"&&noIntervalo(diaLocal(o.entregue_em),a,b)&&doMei(o,mei));
+const vendasFeitas=(a,b,mei)=>S.vendas.filter(x=>x.status==="concluida"&&noIntervalo(x.data,a,b)&&doMei(x,mei));
 const ehImposto=c=>/imposto|simples|\bdas\b|tribut|\biss\b|\bicms\b/i.test(c||"");
 const curtoMes=m=>nomeMes(m).slice(0,3).toLowerCase();
 const num2=n=>(n<0?"−":"")+money(Math.abs(n));
@@ -2544,10 +2722,9 @@ function calcBalanco(patr){
 }
 
 /* ---------- documentos para imprimir ---------- */
-function cabDoc(titulo,sub){
-  const e=S.empresa||{};
-  const end=[[e.endereco,e.numero].filter(Boolean).join(", "),e.bairro,[e.cidade,e.uf].filter(Boolean).join("/")].filter(Boolean).join(" - ");
-  return `<div class="ph1">${logoDoc()}<div class="pinfo"><div class="emp">${esc(e.nome||nomeEmpresa())}</div><div>${esc([e.cnpj&&"CNPJ "+fmtDoc(e.cnpj),e.telefone||e.whatsapp].filter(Boolean).join(" · "))}</div><div>${esc(end)}</div></div>
+function cabDoc(titulo,sub,mei){
+  const d=dadosEmp(mei);
+  return `<div class="ph1">${logoDoc()}<div class="pinfo"><div class="emp">${esc(d.nome)}</div>${temDois()&&d.razao?`<div>${esc(d.razao)}</div>`:""}<div>${esc([d.doc,d.fone].filter(Boolean).join(" · "))}</div><div>${esc(d.end)}</div></div>
     <div class="num"><div class="t">${esc(titulo)}</div><div class="n2">${esc(sub)}</div><div>Emitido em ${esc(new Date().toLocaleDateString("pt-BR"))}</div></div></div>`;
 }
 const NOTA_GERENCIAL="Demonstrativo gerencial, montado com o que foi lançado no sistema. Não substitui a contabilidade oficial.";
@@ -2605,8 +2782,18 @@ function graficoMeses(el,serie){
 /* limite anual: R$ 81 mil até 2026, R$ 110 mil em 2027 e R$ 140 mil a partir de 2028 (LC 238/2026) */
 const MEI_LIMITE=a=>a<=2026?81000:a===2027?110000:140000;
 /* receita bruta: ordens na data da entrega, vendas na data da venda e receitas avulsas (reembolso não é receita) */
-const avulsasMEI=(a,b)=>S.lanc.filter(l=>l.tipo==="receita"&&l.categoria!=="Reembolso"&&noIntervalo(l.data,a,b));
-const totalMEI=(a,b)=>r2(osEntregues(a,b).reduce((s,o)=>s+(+o.total||0),0)+vendasFeitas(a,b).reduce((s,x)=>s+(+x.total||0),0)+avulsasMEI(a,b).reduce((s,l)=>s+(+l.valor||0),0));
+const avulsasMEI=(a,b,mei)=>S.lanc.filter(l=>l.tipo==="receita"&&l.categoria!=="Reembolso"&&noIntervalo(l.data,a,b)&&doMei(l,mei));
+const totalMEI=(a,b,mei)=>r2(osEntregues(a,b,mei).reduce((s,o)=>s+(+o.total||0),0)+vendasFeitas(a,b,mei).reduce((s,x)=>s+(+x.total||0),0)+avulsasMEI(a,b,mei).reduce((s,l)=>s+(+l.valor||0),0));
+/* limite do CNPJ no ano. No ano de abertura é proporcional: um doze avos por mês, e o mês da abertura conta inteiro
+   (LC 123/2006, art. 18-A, § 2º). Um limite próprio só vale se for menor que o da lei. */
+function limiteMEI(ano,mei){
+  const lei=MEI_LIMITE(ano),cheio=mei&&+mei.limite>0?Math.min(+mei.limite,lei):lei;
+  const ab=(mei&&mei.abertura)||"",anoAb=+ab.slice(0,4)||0;
+  if(anoAb>ano)return{lim:0,meses:0,ini:13};
+  if(anoAb<ano)return{lim:cheio,meses:12,ini:1};
+  const ini=+ab.slice(5,7),meses=13-ini;
+  return{lim:Math.min(cheio,r2(r2(cheio/12)*meses)),meses,ini};
+}
 /* ordens e vendas do período sem a resposta sobre a nota; só busca os itens das ordens que podem estar incompletas */
 async function semRespostaMEI(a,b){
   if(!S.meiOk)return 0;
@@ -2626,30 +2813,33 @@ async function mostraSemResposta(v){
 }
 /* receita do mesmo MEI que não é da oficina (um contrato, por exemplo): só conta para o limite */
 const mesesDoAno=a=>Array.from({length:12},(_,i)=>a+"-"+String(i+1).padStart(2,"0"));
-const foraDoMes=m=>(S.meiFora||[]).filter(f=>f.inicio.slice(0,7)<=m&&(!f.fim||f.fim.slice(0,7)>=m));
-const foraNoMes=m=>r2(foraDoMes(m).reduce((s,f)=>s+(+f.valor||0),0));
-const foraNoAno=(a,ate)=>r2(mesesDoAno(a).filter(m=>!ate||m<=ate).reduce((s,m)=>s+foraNoMes(m),0));
-function situacaoMEI(ano){
-  const lim=MEI_LIMITE(ano),atual=+hojeISO().slice(0,4),mesNum=+hojeISO().slice(5,7);
-  const fora=foraNoAno(ano),foraFeito=foraNoAno(ano,mesAtual());
-  const parte=r2(Math.max(0,lim-fora)),media=r2(parte/12);   // o que sobra do limite para a oficina
-  const fat=totalMEI(ano+"-01-01",ano+"-12-31"),pct=parte?fat/parte*100:(fat>0?100:0);
+const foraDoMes=(m,mei)=>(S.meiFora||[]).filter(f=>f.inicio.slice(0,7)<=m&&(!f.fim||f.fim.slice(0,7)>=m)&&doMei(f,mei));
+const foraNoMes=(m,mei)=>r2(foraDoMes(m,mei).reduce((s,f)=>s+(+f.valor||0),0));
+const foraNoAno=(a,ate,mei)=>r2(mesesDoAno(a).filter(m=>!ate||m<=ate).reduce((s,m)=>s+foraNoMes(m,mei),0));
+function situacaoMEI(ano,mei){
+  const atual=+hojeISO().slice(0,4),mesNum=+hojeISO().slice(5,7),{lim,meses,ini}=limiteMEI(ano,mei);
+  const fora=foraNoAno(ano,null,mei),foraFeito=foraNoAno(ano,mesAtual(),mei);
+  const parte=r2(Math.max(0,lim-fora)),media=meses?r2(parte/meses):0;   // o que sobra do limite para a oficina
+  const fat=totalMEI(ano+"-01-01",ano+"-12-31",mei),pct=parte?fat/parte*100:(fat>0?100:0);
   const total=r2(fat+foraFeito);   // já faturado no MEI inteiro
-  const falta=r2(Math.max(0,parte-fat)),restam=ano<atual?0:ano>atual?12:13-mesNum;
+  const falta=r2(Math.max(0,parte-fat)),restam=ano<atual?0:ano>atual?meses:Math.max(0,13-Math.max(mesNum,ini));
   const porMes=restam?r2(falta/restam):0;
-  const projecao=ano===atual&&fat>0?r2(fat/mesNum*12):null;
+  const feitos=mesNum-ini+1,projecao=ano===atual&&fat>0&&feitos>0?r2(fat/feitos*meses):null;
+  const antes=mei&&mei.abertura&&+mei.abertura.slice(0,4)>=ano?totalMEI(ano+"-01-01",ano<+mei.abertura.slice(0,4)?ano+"-12-31":addDias(mei.abertura,-1),mei):0;
   let nivel="",aviso="";
-  if(total>lim*1.2){nivel="danger";aviso="Passou mais de 20% do limite. Pela regra do MEI, o desenquadramento volta para o começo do ano, com impostos atrasados. Procure um contador agora.";}
+  if(antes>0){nivel="danger";aviso="Há "+brl(antes)+" faturado antes da abertura deste CNPJ ("+dataBR(mei.abertura)+"). Confira a data de abertura e o CNPJ dessas ordens e vendas.";}
+  else if(total>lim*1.2){nivel="danger";aviso="Passou mais de 20% do limite. Pela regra do MEI, o desenquadramento volta para "+(meses<12?"a abertura do CNPJ":"o começo do ano")+", com impostos atrasados. Procure um contador agora.";}
   else if(total>lim){nivel="danger";aviso="Passou do limite do ano (em até 20%). Pela regra do MEI, há uma guia complementar sobre o excesso e a mudança para ME no ano seguinte. Procure um contador.";}
   else if(fat+fora>lim){nivel="danger";aviso="Somando o que não é da oficina até dezembro, o MEI vai passar do limite de "+brl(lim)+". Fale com um contador.";}
   else if(pct>=80){nivel="warn";aviso=fora?"Atenção: a oficina já usou "+Math.floor(pct)+"% da parte dela no limite.":"Atenção: você já usou "+Math.floor(pct)+"% do limite do ano.";}
   else if(projecao!=null&&projecao>parte){nivel="warn";aviso="No ritmo atual, "+(fora?"a oficina fecharia o ano em "+brl(projecao)+", acima da parte dela.":"o ano fecharia em "+brl(projecao)+", acima do limite.");}
-  return{ano,lim,fora,foraFeito,parte,media,fat,total,pct,falta,porMes,projecao,nivel,aviso};
+  return{ano,lim,meses,fora,foraFeito,parte,media,fat,total,pct,falta,porMes,projecao,nivel,aviso};
 }
 const medidorMEI=s=>`<div class="medidor ${s.nivel}" role="img" aria-label="${Math.floor(s.pct)}% usado"><i style="width:${Math.min(100,s.pct)}%"></i></div>`;
 function cartaoMEI(){
   if(S.finErro)return "";
-  const m=mesAtual(),s=situacaoMEI(+m.slice(0,4)),noMes=totalMEI(m+"-01",ultimoDia(m));
+  if(temDois())return cartaoMeis(+mesAtual().slice(0,4),true);
+  const m=mesAtual(),s=situacaoMEI(+m.slice(0,4),S.meis[0]),noMes=totalMEI(m+"-01",ultimoDia(m));
   const fora27=foraNoAno(2027),media27=r2(Math.max(0,110000-fora27)/12);
   return `<div class="card" style="margin-bottom:16px"><h2>${s.fora?"Limite do MEI para a oficina":"Faturamento do MEI"} em ${s.ano}</h2>
     ${s.aviso?`<div class="msg ${s.nivel==="danger"?"err":"warn"}" style="margin-bottom:10px">${esc(s.aviso)}</div>`:""}
@@ -2661,16 +2851,17 @@ function cartaoMEI(){
     <div class="actbar" style="margin-top:12px"><a class="btn sec" href="#/painel" onclick="PN.aba='mei'">${IC("chart-column","sm")} Ver relatório do MEI</a></div></div>`;
 }
 /* o relatório oficial é do MEI inteiro: aqui entra também o que não é da oficina, como serviço */
-function comFora(r,mes){
+function comFora(r,mes,mei){
   const x={...r};
-  foraDoMes(mes).forEach(f=>{const v=+f.valor||0;x[f.com_nota?"serCom":"serSem"]=r2(x[f.com_nota?"serCom":"serSem"]+v);x.ser=r2(x.ser+v);x.total=r2(x.total+v);});
-  x.fora=foraNoMes(mes);
+  foraDoMes(mes,mei).forEach(f=>{const v=+f.valor||0;x[f.com_nota?"serCom":"serSem"]=r2(x[f.com_nota?"serCom":"serSem"]+v);x.ser=r2(x.ser+v);x.total=r2(x.total+v);});
+  x.fora=foraNoMes(mes,mei);
   return x;
 }
-function formMeiFora(item,redesenha){
-  const o=item||{descricao:"",valor:null,inicio:"",fim:null,com_nota:true};
+function formMeiFora(item,redesenha,mei){
+  const o=item||{descricao:"",valor:null,inicio:"",fim:null,com_nota:true,mei_id:mei&&mei.id||null};
   sheet(`<h2>Receita fora da oficina</h2><p>Para outra atividade no mesmo MEI. Conta só para o limite; não entra na DRE nem no Financeiro.</p>
     <div class="f"><label for="fd">Descrição</label><input id="fd" value="${esc(o.descricao)}" placeholder="Ex.: contrato de outro serviço"></div>
+    ${campoMei("fmei",o.mei_id,"CNPJ que recebe")}
     <div class="f"><label for="fv">Valor por mês (R$)</label><input id="fv" inputmode="decimal" value="${o.valor==null?"":esc(money(o.valor))}" placeholder="0,00"></div>
     <div class="grid2"><div class="f"><label for="fi">Primeiro mês</label><input id="fi" type="month" value="${esc((o.inicio||"").slice(0,7))}"></div><div class="f"><label for="ff">Último mês (opcional)</label><input id="ff" type="month" value="${esc((o.fim||"").slice(0,7))}"></div></div>
     <label class="chk"><input type="checkbox" id="fn" ${o.com_nota?"checked":""}> Emito nota fiscal desse valor</label>
@@ -2684,7 +2875,9 @@ function formMeiFora(item,redesenha){
       if(val==null||Number.isNaN(val)||val<=0)return erro("Confira o valor por mês, como 1.500,00.");
       if(!/^\d{4}-\d\d$/.test(ini))return erro("Escolha o primeiro mês.");
       if(fim&&(!/^\d{4}-\d\d$/.test(fim)||fim<ini))return erro("O último mês não pode ser antes do primeiro.");
-      const obj={descricao:desc,valor:r2(val),inicio:ini+"-01",fim:fim?fim+"-01":null,com_nota:d.querySelector("#fn").checked};
+      const meiF=lerMei(d.querySelector("#fmei"),o.mei_id);
+      if(temDois()&&!meiF)return erro("Escolha o CNPJ que recebe.");
+      const obj={...(S.cnpjOk?{mei_id:meiF}:{}),descricao:desc,valor:r2(val),inicio:ini+"-01",fim:fim?fim+"-01":null,com_nota:d.querySelector("#fn").checked};
       const{data,error}=await(item?supa.from("of_mei_fora").update(obj).eq("id",item.id).select().single():supa.from("of_mei_fora").insert(obj).select().single());
       if(error)return erro(erroBanco(error));
       if(item)Object.assign(item,data);else S.meiFora.push(data);
@@ -2698,11 +2891,11 @@ function formMeiFora(item,redesenha){
   });
 }
 /* separa as receitas em comércio e serviço, com e sem nota (modelo do relatório mensal do MEI) */
-function calcMEI(ini,fim,D){
+function calcMEI(ini,fim,D,mei){
   const r={comSem:0,comCom:0,serSem:0,serCom:0,pend:[]};
   const itensDe=new Map();
   D.osIt.forEach(i=>{if(!itensDe.has(i.os_id))itensDe.set(i.os_id,[]);itensDe.get(i.os_id).push(i);});
-  osEntregues(ini,fim).forEach(o=>{
+  osEntregues(ini,fim,mei).forEach(o=>{
     const total=+o.total||0;if(!(total>0))return;
     const it=itensDe.get(o.id)||[],bruto=totalItens(it);
     const pecas=bruto>0?r2(total*totalItens(it.filter(i=>i.tipo==="produto"))/bruto):0,serv=r2(total-pecas);
@@ -2710,12 +2903,12 @@ function calcMEI(ini,fim,D){
     r[o.nota_pecas===true?"comCom":"comSem"]+=pecas;
     if((serv>0&&o.nota_servico==null)||(pecas>0&&o.nota_pecas==null))r.pend.push({rot:"Ordem de serviço "+fmtNumOS(o.numero),data:diaLocal(o.entregue_em),valor:total,href:"#/os/"+o.id});
   });
-  vendasFeitas(ini,fim).forEach(x=>{
+  vendasFeitas(ini,fim,mei).forEach(x=>{
     const total=+x.total||0;if(!(total>0))return;
     r[x.nota_pecas===true?"comCom":"comSem"]+=total;
     if(x.nota_pecas==null)r.pend.push({rot:"Venda "+fmtNumOS(x.numero),data:x.data,valor:total,href:"#/vendas/"+x.id});
   });
-  avulsasMEI(ini,fim).forEach(l=>{r.comSem+=+l.valor||0;});
+  avulsasMEI(ini,fim,mei).forEach(l=>{r.comSem+=+l.valor||0;});
   ["comSem","comCom","serSem","serCom"].forEach(k=>r[k]=r2(r[k]));
   r.com=r2(r.comSem+r.comCom);r.ser=r2(r.serSem+r.serCom);r.total=r2(r.com+r.ser);
   return r;
@@ -2729,10 +2922,10 @@ const linhasMEI=r=>[
   ["VII – Com dispensa de nota fiscal",r.serSem],["VIII – Com nota fiscal emitida",r.serCom],["IX – Total dos serviços (VII + VIII)",r.ser,1],
   ["X – Total geral das receitas (III + VI + IX)",r.total,2]
 ];
-function docMEI(r,mes){
-  const e=S.empresa||{};
-  return `<div class="pdoc">${cabDoc("RECEITAS DO MEI",nomeMes(mes))}
-    <div class="bx"><b>Relatório mensal das receitas brutas</b><br>CNPJ: ${esc(e.cnpj?fmtDoc(e.cnpj):"")} · Empreendedor individual: ${esc(e.razao_social||e.nome||"")}</div>
+function docMEI(r,mes,mei){
+  const d=dadosEmp(mei);
+  return `<div class="pdoc">${cabDoc("RECEITAS DO MEI",nomeMes(mes),mei)}
+    <div class="bx"><b>Relatório mensal das receitas brutas</b><br>CNPJ: ${esc(d.cnpj?fmtDoc(d.cnpj):"")} · Empreendedor individual: ${esc((mei&&mei.titular)||d.razao||d.nome)}</div>
     <table class="pt"><tbody>${linhasMEI(r).map(([rot,v,f])=>v===undefined?`<tr><td colspan="2" style="font-weight:700;background:#eef3fb">${esc(rot)}</td></tr>`:`<tr><td style="${f?"font-weight:700":""}">${esc(rot)}</td><td style="text-align:right;width:130px;${f?"font-weight:700":""}">R$ ${esc(money(v))}</td></tr>`).join("")}</tbody></table>
     ${r.fora?`<div class="bx sm">Os serviços incluem R$ ${esc(money(r.fora))} de outra atividade do mesmo MEI.</div>`:""}
     <div class="bx sm">Anexe a este relatório as notas fiscais de compra e as notas que você emitiu no mês.</div>
@@ -2742,34 +2935,41 @@ function abaMEI(el,acoes,D,redesenha){
   const atual=+hojeISO().slice(0,4);
   if(!PN.ano)PN.ano=Math.max(atual,2027);
   const anos=[...new Set([2026,2027,2028,atual])].sort();
-  const ano=PN.ano,s=situacaoMEI(ano);
+  const mei=temDois()?(meiPorId(PN.mei)||S.meis[0]):S.meis[0];
+  const ano=PN.ano,s=situacaoMEI(ano,mei);
   const meses=mesesDoAno(ano);
   if(!PN.mesMei||PN.mesMei.slice(0,4)!==String(ano))PN.mesMei=ano===atual?mesAtual():ano+"-01";
-  const porMes=meses.map(m=>({m,...calcMEI(m+"-01",ultimoDia(m),D)}));
-  const doAno=calcMEI(ano+"-01-01",ano+"-12-31",D),doMes=comFora(porMes.find(x=>x.m===PN.mesMei),PN.mesMei);
+  const porMes=meses.map(m=>({m,...calcMEI(m+"-01",ultimoDia(m),D,mei)}));
+  const doAno=calcMEI(ano+"-01-01",ano+"-12-31",D,mei),doMes=comFora(porMes.find(x=>x.m===PN.mesMei),PN.mesMei,mei);
+  const sem=semCnpj(ano+"-01-01",ano+"-12-31"),fora=(S.meiFora||[]).filter(f=>doMei(f,mei));
   let acum=0;
   const dir=' style="text-align:right;white-space:nowrap"';
   const kpi=(v,rot)=>`<div class="kpi"><b>${esc(v)}</b><span>${rot}</span></div>`;
   acoes.innerHTML=`<button class="btn sec" id="mei_imp" type="button">${IC("printer","sm")} Imprimir / PDF</button>`;
   el.innerHTML=`${S.meiOk?"":'<div class="msg warn">Para anotar se saiu nota, rode o arquivo supabase-oficina-mei.sql no SQL Editor do Supabase.</div>'}
+    ${temDois()?`<div class="chips" id="cmeis">${S.meis.map(m=>`<button type="button" class="chip ${m===mei?"on":""}" data-mei="${esc(m.id)}">${esc(nomeMei(m))}</button>`).join("")}</div>`:""}
+    ${sem.length?`<div class="msg err">${sem.length} registro(s) sem CNPJ escolhido, somando ${esc(brl(somaV(sem)))}: ${sem.slice(0,6).map(x=>`<a href="${esc(x.href)}">${esc(x.rot)}</a>`).join(", ")}${sem.length>6?"…":""}. Escolha o CNPJ para entrarem no limite certo.</div>`:""}
     <div class="chips" id="anos">${anos.map(a=>`<button type="button" class="chip ${a===ano?"on":""}" data-ano="${a}">${a}${a>atual?" (previsão)":""}</button>`).join("")}</div>
     ${s.aviso?`<div class="msg ${s.nivel==="danger"?"err":"warn"}">${esc(s.aviso)}</div>`:""}
     <div class="card" style="margin-bottom:12px"><span class="sub">${s.fora?"Oficina em "+ano:"Faturado em "+ano}</span><div style="font:700 40px/1.2 var(--font);color:var(--navy-900)">${esc(brl(s.fat))}</div>${medidorMEI(s)}<span class="sub">${Math.floor(s.pct)}% ${s.fora?"da parte da oficina, que é de "+esc(brl(s.parte)):"do limite de "+esc(brl(s.lim))}</span>${s.fora?`<br><span class="sub">MEI inteiro até agora: ${esc(brl(s.total))} de ${esc(brl(s.lim))}.</span>`:""}</div>
+    ${s.meses<12?`<p class="lead">${s.meses?`Limite proporcional: ${s.meses} ${s.meses===1?"mês":"meses"}, porque este CNPJ abriu em ${esc(dataBR(mei.abertura))}.`:`Este CNPJ ainda não estava aberto em ${ano} (abertura em ${esc(dataBR(mei.abertura))}).`}</p>`:""}
+    ${ano>=2027?`<p class="sub" style="margin:0 0 12px">Os limites de 2027 em diante estão na LC 238/2026, mas dependem do orçamento do governo. Confirme com o contador.</p>`:""}
     <div class="kpis4 pn">${kpi(brl(s.lim),"Limite do MEI no ano")}${s.fora?kpi(brl(s.fora),"Fora da oficina no ano")+kpi(brl(s.parte),"Sobra para a oficina"):""}${kpi(brl(s.media),s.fora?"Oficina: média por mês":"Média por mês")}${kpi(brl(s.falta),"Ainda pode faturar")}${ano>=atual?kpi(brl(s.porMes),ano>atual?"Por mês no ano":"Por mês até dezembro"):""}${s.projecao!=null?kpi(brl(s.projecao),"Se o ritmo continuar"):""}</div>
-    <div class="card" style="margin-bottom:12px"><h2>Mês a mês</h2><div class="tblwrap"><table class="dre"><thead><tr><th>Mês</th>${(s.fora?["Oficina","Fora","Total MEI"]:["Serviços","Peças","Total"]).map(t=>`<th${dir}>${t}</th>`).join("")}<th${dir}>No ano</th></tr></thead><tbody>${porMes.map(x=>{const f=foraNoMes(x.m),tot=r2(x.total+f);acum=r2(acum+tot);return `<tr><td>${esc(curtoMes(x.m))}</td><td${dir}>${esc(money(s.fora?x.total:x.ser))}</td><td${dir}>${esc(money(s.fora?f:x.com))}</td><td${dir}><b>${esc(money(tot))}</b></td><td${dir}>${esc(money(acum))}</td></tr>`;}).join("")}<tr class="final"><td>Ano</td><td${dir}>${esc(money(s.fora?doAno.total:doAno.ser))}</td><td${dir}>${esc(money(s.fora?s.fora:doAno.com))}</td><td${dir}>${esc(money(r2(doAno.total+s.fora)))}</td><td${dir}></td></tr></tbody></table></div>
+    <div class="card" style="margin-bottom:12px"><h2>Mês a mês</h2><div class="tblwrap"><table class="dre"><thead><tr><th>Mês</th>${(s.fora?["Oficina","Fora","Total MEI"]:["Serviços","Peças","Total"]).map(t=>`<th${dir}>${t}</th>`).join("")}<th${dir}>No ano</th></tr></thead><tbody>${porMes.map(x=>{const f=foraNoMes(x.m,mei),tot=r2(x.total+f);acum=r2(acum+tot);return `<tr><td>${esc(curtoMes(x.m))}</td><td${dir}>${esc(money(s.fora?x.total:x.ser))}</td><td${dir}>${esc(money(s.fora?f:x.com))}</td><td${dir}><b>${esc(money(tot))}</b></td><td${dir}>${esc(money(acum))}</td></tr>`;}).join("")}<tr class="final"><td>Ano</td><td${dir}>${esc(money(s.fora?doAno.total:doAno.ser))}</td><td${dir}>${esc(money(s.fora?s.fora:doAno.com))}</td><td${dir}>${esc(money(r2(doAno.total+s.fora)))}</td><td${dir}></td></tr></tbody></table></div>
       <p class="sub" style="margin:8px 0 0">${s.fora?"O que é fora da oficina já aparece em todos os meses combinados, inclusive os que ainda vão chegar. ":""}Passar da média em um mês não é problema; o que vale é o total do ano.</p></div>
     <div class="card" style="margin-bottom:12px"><h2>Fora da oficina (mesmo MEI)</h2>
-      ${S.meiForaOk?`${S.meiFora.length?`<div class="list" style="margin-bottom:12px">${S.meiFora.map(f=>`<button type="button" class="item" data-fora="${f.id}" style="width:100%;text-align:left;background:none;border-width:0 0 1px;font:inherit;cursor:pointer"><div class="grow"><div class="t">${esc(f.descricao)}</div><div class="d">${esc("De "+nomeMes(f.inicio.slice(0,7)).toLowerCase()+(f.fim?" até "+nomeMes(f.fim.slice(0,7)).toLowerCase():", sem data para acabar")+(f.com_nota?" · com nota":" · sem nota"))}</div></div><b>${esc(brl(f.valor))}/mês</b></button>`).join("")}</div>`:`<p style="margin:0 0 12px">Tem outra atividade no mesmo MEI? Informe aqui para o limite da oficina ser descontado.</p>`}<button type="button" class="btn sec" id="nfora">${IC("plus","sm")} Adicionar</button>`:`<p style="margin:0">Para usar, rode o arquivo supabase-oficina-mei-fora.sql no SQL Editor do Supabase.</p>`}</div>
+      ${S.meiForaOk?`${fora.length?`<div class="list" style="margin-bottom:12px">${fora.map(f=>`<button type="button" class="item" data-fora="${f.id}" style="width:100%;text-align:left;background:none;border-width:0 0 1px;font:inherit;cursor:pointer"><div class="grow"><div class="t">${esc(f.descricao)}</div><div class="d">${esc("De "+nomeMes(f.inicio.slice(0,7)).toLowerCase()+(f.fim?" até "+nomeMes(f.fim.slice(0,7)).toLowerCase():", sem data para acabar")+(f.com_nota?" · com nota":" · sem nota"))}</div></div><b>${esc(brl(f.valor))}/mês</b></button>`).join("")}</div>`:`<p style="margin:0 0 12px">Tem outra atividade no mesmo MEI? Informe aqui para o limite da oficina ser descontado.</p>`}<button type="button" class="btn sec" id="nfora">${IC("plus","sm")} Adicionar</button>`:`<p style="margin:0">Para usar, rode o arquivo supabase-oficina-mei-fora.sql no SQL Editor do Supabase.</p>`}</div>
     <div class="card" style="margin-bottom:12px"><h2>Relatório mensal de receitas</h2>
       <div class="f"><label for="mei_mes">Mês</label><select id="mei_mes">${meses.map(m=>`<option value="${m}" ${m===PN.mesMei?"selected":""}>${esc(nomeMes(m))}</option>`).join("")}</select></div>
       <div class="tblwrap"><table class="dre"><tbody>${linhasMEI(doMes).map(([rot,v,f])=>v===undefined?`<tr class="grupo"><td colspan="2">${esc(rot)}</td></tr>`:`<tr class="${f===2?"final":f?"total":""}"><td>${esc(rot)}</td><td${dir}>${esc(money(v))}</td></tr>`).join("")}</tbody></table></div>
       <p class="sub" style="margin:8px 0 0">Pela regra do MEI, este relatório é preenchido até o dia 20 do mês seguinte. Venda sem resposta conta como "sem nota". Receitas avulsas (sucata, outras) entram no comércio.${doMes.fora?" Os serviços incluem "+esc(brl(doMes.fora))+" que não é da oficina, porque o relatório é do MEI inteiro.":""}</p></div>
     ${doAno.pend.length?`<h2 style="font-size:16px">Falta informar se saiu nota (${doAno.pend.length})</h2><div class="list">${doAno.pend.slice(0,30).map(p=>`<a class="item" href="${p.href}"><div class="grow"><div class="t">${esc(p.rot)}</div><div class="d">${esc(dataBR(p.data))}</div></div><b>${esc(brl(p.valor))}</b></a>`).join("")}</div>`:""}`;
   el.querySelectorAll("#anos [data-ano]").forEach(b=>b.onclick=()=>{PN.ano=+b.dataset.ano;redesenha();});
-  const nf=el.querySelector("#nfora");nf&&(nf.onclick=()=>formMeiFora(null,redesenha));
+  el.querySelectorAll("#cmeis [data-mei]").forEach(b=>b.onclick=()=>{PN.mei=b.dataset.mei;redesenha();});
+  const nf=el.querySelector("#nfora");nf&&(nf.onclick=()=>formMeiFora(null,redesenha,mei));
   el.querySelectorAll("[data-fora]").forEach(b=>b.onclick=()=>formMeiFora(S.meiFora.find(f=>f.id===b.dataset.fora),redesenha));
   el.querySelector("#mei_mes").onchange=e=>{PN.mesMei=e.target.value;redesenha();};
-  acoes.querySelector("#mei_imp").onclick=()=>imprimir(docMEI(doMes,PN.mesMei),"size:A4;margin:12mm");
+  acoes.querySelector("#mei_imp").onclick=()=>imprimir(docMEI(doMes,PN.mesMei,mei),"size:A4;margin:12mm");
 }
 
 /* ---------- a tela ---------- */
@@ -2815,6 +3015,7 @@ function abaPainel(el,acoes,D){
   const top=(tit,heads,rows,vazio)=>`<div class="card"><h2>${tit}</h2>${rows.length?`<div class="tblwrap"><table><thead><tr>${heads.map((h,i)=>`<th${i?' style="text-align:right"':""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' style="text-align:right;white-space:nowrap"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:`<p style="margin:0;color:var(--n-500)">${vazio}</p>`}</div>`;
   el.innerHTML=`<div class="card" style="margin-bottom:12px"><span class="sub">Faturamento do mês</span><div style="font:700 48px/1.15 var(--font);color:var(--navy-900)">${esc(brl(R.fat))}</div><span class="sub">${comp}</span></div>
     <div class="kpis4 pn">${kpi(brl(R.fatOS),R.osP.length+" ordem(ns) entregue(s)")}${kpi(brl(R.fatV),R.vdP.length+" venda(s) no balcão")}${kpi(String(entraram),"Ordens que entraram")}${kpi(atend?brl(r2(R.fat/atend)):"—","Valor médio por atendimento")}${kpi(brlS(dre.resultado),"Resultado do mês (DRE)",dre.resultado<0?"var(--danger)":"")}</div>
+    ${cartaoMeis(+m.slice(0,4))}
     <div class="card" style="margin-bottom:12px"><h2>Faturamento nos últimos 12 meses</h2>
       <div class="gleg"><span><i style="background:${COR_SERIE[0]}"></i>Ordens de serviço</span><span><i style="background:${COR_SERIE[1]}"></i>Balcão</span></div>
       <div id="graf"></div>
@@ -2886,7 +3087,12 @@ function abaBalanco(el,acoes,D,refaz){
 }
 
 /* ---------- relatórios ---------- */
-let RP={pre:"mes",ini:"",fim:""};
+let RP={pre:"mes",ini:"",fim:"",mei:""};
+/* faturamento do período por CNPJ, com e sem nota */
+function porCnpj(ini,fim,osIt){
+  if(!temDois())return[];
+  return[...S.meis,SEM_MEI].map(m=>{const r=calcMEI(ini,fim,{osIt},m);return{m,com:r2(r.comCom+r.serCom),sem:r2(r.comSem+r.serSem),total:r.total};}).filter(x=>x.total>0||(!x.m.sem&&x.m.ativo!==false));
+}
 function periodoRel(){
   const hoje=hojeISO(),m=hoje.slice(0,7);
   if(RP.pre==="mes")return[m+"-01",ultimoDia(m)];
@@ -2896,10 +3102,10 @@ function periodoRel(){
   return[RP.ini||m+"-01",RP.fim||hoje];
 }
 const agrupa=(arr,chave,fn)=>{const m=new Map();arr.forEach(x=>{const k=chave(x);if(!m.has(k))m.set(k,{k,n:0,qtd:0,valor:0,custo:0});fn(m.get(k),x);});return [...m.values()];};
-function calcRel(ini,fim,osIt,vIt){
+function calcRel(ini,fim,osIt,vIt,mei){
   const no=d=>d&&d>=ini&&d<=fim;
-  const osP=S.os.filter(o=>o.status==="entregue"&&no(diaLocal(o.entregue_em)));
-  const vdP=S.vendas.filter(x=>x.status==="concluida"&&no(x.data));
+  const osP=S.os.filter(o=>o.status==="entregue"&&no(diaLocal(o.entregue_em))&&doMei(o,mei));
+  const vdP=S.vendas.filter(x=>x.status==="concluida"&&no(x.data)&&doMei(x,mei));
   const osIds=new Set(osP.map(o=>o.id)),vIds=new Set(vdP.map(x=>x.id));
   const itOs=osIt.filter(i=>osIds.has(i.os_id)),itV=vIt.filter(i=>vIds.has(i.venda_id));
   const custoProd=id=>{const p=id&&prodPorId(id);return p&&p.preco_custo!=null?+p.preco_custo:null;};
@@ -2910,39 +3116,40 @@ function calcRel(ini,fim,osIt,vIt){
   custo=r2(custo);
   const fatOS=somaV(osP.map(o=>({valor:o.total}))),fatV=somaV(vdP.map(x=>({valor:x.total})));
   const fat=r2(fatOS+fatV);
-  const lancP=S.lanc.filter(l=>no(l.data));
+  // despesas e compras são da oficina toda: com um CNPJ escolhido, ficam de fora
+  const lancP=S.lanc.filter(l=>no(l.data)&&(!mei||(l.tipo==="receita"&&doMei(l,mei))));
   const desp=somaV(lancP.filter(l=>l.tipo==="despesa")),outras=somaV(lancP.filter(l=>l.tipo==="receita"));
   const lucro=r2(fat-custo);
   const dias=osP.map(o=>Math.round((new Date(diaLocal(o.entregue_em)+"T12:00:00")-new Date(o.entrada_em+"T12:00:00"))/86400000)).filter(n=>n>=0);
   const pecasG=agrupa(pecas,p=>p.k,(a,p)=>{a.nome=p.nome;a.qtd+=p.qtd;a.valor+=p.valor;a.custo+=p.custo;}).sort((a,b)=>b.valor-a.valor);
   const servG=agrupa(itOs.filter(i=>i.tipo==="servico"),i=>i.descricao,(a,i)=>{a.n++;a.qtd+=+i.qtd;a.valor+=i.qtd*i.preco_unit;}).sort((a,b)=>b.valor-a.valor);
   const cliG=agrupa([...osP.map(o=>({c:o.cliente_id,v:+o.total})),...vdP.filter(x=>x.cliente_id).map(x=>({c:x.cliente_id,v:+x.total}))],x=>x.c,(a,x)=>{a.n++;a.valor+=x.v;}).sort((a,b)=>b.valor-a.valor);
-  const pagos=movimentos().filter(m=>m.pago&&no(m.data));
+  const pagos=movimentos().filter(m=>m.pago&&no(m.data)&&(!mei||(m.sent==="in"&&doMei(m.obj,mei))));
   const formas=agrupa(pagos.filter(m=>m.sent==="in"),m=>m.forma||"Não informada",(a,m)=>{a.n++;a.valor+=m.valor;}).sort((a,b)=>b.valor-a.valor);
   const cats=agrupa(lancP.filter(l=>l.tipo==="despesa"),l=>l.categoria||"Sem categoria",(a,l)=>{a.n++;a.valor+=+l.valor;}).sort((a,b)=>b.valor-a.valor);
   const linhas=["leve","pesada"].map(ln=>{const o=osP.filter(x=>x.linha===ln);return{k:ln,n:o.length,valor:somaV(o.map(x=>({valor:x.total})))};});
-  const compraP=S.compras.filter(c=>no(c.data));
+  const compraP=mei?[]:S.compras.filter(c=>no(c.data));
   return{osP,vdP,fat,fatOS,fatV,custo,semCusto,lucro,desp,outras,resultado:r2(lucro+outras-desp),pecasG,servG,cliG,formas,cats,linhas,
     retornos:osP.filter(o=>o.tipo==="retorno").length,prazo:dias.length?Math.round(dias.reduce((s,n)=>s+n,0)/dias.length*10)/10:null,comprasTotal:somaV(compraP)};
 }
-function serie6(){
+function serie6(mei){
   const m0=mesAtual(),out=[];
   for(let i=5;i>=0;i--){
     const m=somaMes(m0,-i),a=m+"-01",b=ultimoDia(m);
-    const f=r2(S.os.filter(o=>o.status==="entregue"&&diaLocal(o.entregue_em)>=a&&diaLocal(o.entregue_em)<=b).reduce((s,o)=>s+(+o.total||0),0)+S.vendas.filter(x=>x.status==="concluida"&&x.data>=a&&x.data<=b).reduce((s,x)=>s+(+x.total||0),0));
+    const f=r2(osEntregues(a,b,mei).reduce((s,o)=>s+(+o.total||0),0)+vendasFeitas(a,b,mei).reduce((s,x)=>s+(+x.total||0),0));
     out.push({m,f});
   }
   return out;
 }
-function docRelatorio(R,ini,fim,nomeCliId){
-  const e=S.empresa||{};
+function docRelatorio(R,ini,fim,nomeCliId,mei,PC){
+  const e=S.empresa||{},d=dadosEmp(mei);
   const tb=(tit,heads,rows)=>rows.length?`<h3 class="ptit">${esc(tit)}</h3><table class="pt"><thead><tr>${heads.map(([h,r])=>`<th${r?' style="text-align:right"':""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${heads[i][1]?' style="text-align:right"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`:"";
   const kp=(k,v,cor)=>`<div class="pk"><span>${esc(k)}</span><b${cor?` style="color:${cor}"`:""}>${esc(v)}</b></div>`;
-  const end=[[e.endereco,e.numero].filter(Boolean).join(", "),e.bairro,[e.cidade,e.uf].filter(Boolean).join("/")].filter(Boolean).join(" - ");
-  return `<div class="pdoc"><div class="ph1">${logoDoc()}<div class="pinfo"><div class="emp">${esc(e.nome||nomeEmpresa())}</div><div>${esc([e.cnpj&&"CNPJ "+fmtDoc(e.cnpj),e.telefone||e.whatsapp].filter(Boolean).join(" · "))}</div><div>${esc(end)}</div></div>
+  return `<div class="pdoc"><div class="ph1">${logoDoc()}<div class="pinfo"><div class="emp">${esc(d.nome)}</div>${temDois()&&d.razao?`<div>${esc(d.razao)}</div>`:""}<div>${esc([mei&&mei.sem?"Registros sem CNPJ escolhido":d.doc,d.fone].filter(Boolean).join(" · "))}</div><div>${esc(d.end)}</div></div>
     <div class="num"><div class="t">Relatório</div><div class="n2">${esc(dataBR(ini))}<br>a ${esc(dataBR(fim))}</div><div>Emitido em ${esc(new Date().toLocaleDateString("pt-BR"))}</div></div></div>
-    <div class="pks">${kp("Faturamento",brl(R.fat))}${kp("Custo das peças",brl(R.custo))}${kp("Lucro bruto"+(R.fat>0?" ("+Math.round(R.lucro/R.fat*100)+"%)":""),brl(R.lucro))}${kp("Despesas",brl(R.desp))}${kp("Resultado estimado",brlS(R.resultado),R.resultado<0?"#e2453c":"#006b3c")}${kp("Ordens · vendas",R.osP.length+" · "+R.vdP.length)}</div>
-    <div class="bx sm">Resultado estimado = faturamento − custo das peças usadas − despesas${R.outras?" + receitas avulsas ("+esc(brl(R.outras))+")":""}. O faturamento conta as ordens pela data de entrega e as vendas pela data da venda.${R.semCusto?" Atenção: "+R.semCusto+" item(ns) vendido(s) sem preço de custo; o lucro pode estar acima do real.":""}</div>
+    <div class="pks">${kp("Faturamento",brl(R.fat))}${kp("Custo das peças",brl(R.custo))}${kp("Lucro bruto"+(R.fat>0?" ("+Math.round(R.lucro/R.fat*100)+"%)":""),brl(R.lucro))}${mei?kp("Receitas avulsas",brl(R.outras)):kp("Despesas",brl(R.desp))+kp("Resultado estimado",brlS(R.resultado),R.resultado<0?"#e2453c":"#006b3c")}${kp("Ordens · vendas",R.osP.length+" · "+R.vdP.length)}</div>
+    <div class="bx sm">${mei?"Relatório de um CNPJ só. Despesas e compras são da oficina toda e não aparecem aqui.":`Resultado estimado = faturamento − custo das peças usadas − despesas${R.outras?" + receitas avulsas ("+esc(brl(R.outras))+")":""}.`} O faturamento conta as ordens pela data de entrega e as vendas pela data da venda.${R.semCusto?" Atenção: "+R.semCusto+" item(ns) vendido(s) sem preço de custo; o lucro pode estar acima do real.":""}</div>
+    ${tb("Por CNPJ (com receitas avulsas)",[["CNPJ"],["Com nota",1],["Sem nota",1],["Total",1]],(PC||[]).map(x=>[nomeMei(x.m)+(x.m.cnpj?" · "+fmtDoc(x.m.cnpj):""),brl(x.com),brl(x.sem),brl(x.total)]))}
     ${tb("Por linha",[["Origem"],["Ordens",1],["Faturamento",1],["Ticket médio",1]],[...R.linhas.map(l=>[l.k==="leve"?"Linha leve":"Linha pesada",String(l.n),brl(l.valor),l.n?brl(r2(l.valor/l.n)):"—"]),["Balcão",String(R.vdP.length),brl(R.fatV),R.vdP.length?brl(r2(R.fatV/R.vdP.length)):"—"]])}
     ${tb("Serviços mais realizados",[["Serviço"],["Vezes",1],["Valor",1]],R.servG.slice(0,10).map(s=>[s.k,String(s.n),brl(r2(s.valor))]))}
     ${tb("Peças mais vendidas",[["Peça"],["Qtd",1],["Valor",1],["Lucro",1]],R.pecasG.slice(0,10).map(p=>[p.nome,fmtQtd(p.qtd),brl(r2(p.valor)),brl(r2(p.valor-p.custo))]))}
@@ -2964,23 +3171,27 @@ async function telaRelatorios(v){
   let R=null;
   const desenha=()=>{
     const[ini,fim]=periodoRel();
-    R=calcRel(ini,fim,osIt,vIt);
-    const s6=serie6(),mx=Math.max(1,...s6.map(x=>x.f));
+    const mei=!temDois()||!RP.mei?undefined:RP.mei==="sem"?SEM_MEI:(meiPorId(RP.mei)||undefined);
+    R=calcRel(ini,fim,osIt,vIt,mei);
+    const PC=mei?[]:porCnpj(ini,fim,osIt);
+    const s6=serie6(mei),mx=Math.max(1,...s6.map(x=>x.f));
     const tk=R.osP.length?r2(R.fatOS/R.osP.length):null;
     v.innerHTML=`<div class="ph"><div><p class="eyebrow">Oficina</p><h1>Relatórios</h1></div><div class="actbar"><button class="btn sec" id="pdfrel">${IC("printer","sm")} Imprimir / PDF</button><button class="btn sec" id="xl">${IC("download","sm")} Baixar relatório (.xlsx)</button></div></div>
       <div class="chips" id="chips">${PRE.map(([k,n])=>`<button class="chip ${RP.pre===k?"on":""}" data-p="${k}">${n}</button>`).join("")}</div>
+      ${temDois()?`<div class="chips" id="cmeis">${[["","Todos os CNPJs"],...S.meis.map(m=>[m.id,nomeMei(m)]),...(RP.mei==="sem"||semCnpj(ini,fim).length?[["sem","Sem CNPJ"]]:[])].map(([k,n])=>`<button class="chip ${RP.mei===k?"on":""}" data-mei="${esc(k)}" type="button">${esc(n)}</button>`).join("")}</div>`:""}
       ${RP.pre==="outro"?`<div class="grid2" style="max-width:420px;margin-bottom:12px"><div class="f"><label for="ri">De</label><input id="ri" type="date" value="${esc(ini)}"></div><div class="f"><label for="rf">Até</label><input id="rf" type="date" value="${esc(fim)}"></div></div>`:""}
       <p class="lead">${esc(dataBR(ini))} a ${esc(dataBR(fim))}. O faturamento conta as ordens pela data de entrega e as vendas pela data da venda, mesmo que ainda não tenham sido pagas.</p>
       <div class="kpis4">
         <div class="kpi"><b>${esc(brl(R.fat))}</b><span>Faturamento (${R.osP.length} ordens · ${R.vdP.length} vendas)</span></div>
         <div class="kpi"><b>${esc(brl(R.custo))}</b><span>Custo das peças usadas</span></div>
         <div class="kpi"><b>${esc(brl(R.lucro))}</b><span>Lucro bruto${R.fat>0?" ("+Math.round(R.lucro/R.fat*100)+"%)":""}</span></div>
-        <div class="kpi"><b>${esc(brl(R.desp))}</b><span>Despesas lançadas</span></div>
-        <div class="kpi"><b style="color:${R.resultado<0?"var(--danger)":"var(--ok-ink)"}">${esc(brlS(R.resultado))}</b><span>Resultado estimado</span></div>
+        ${mei?`<div class="kpi"><b>${esc(brl(R.outras))}</b><span>Receitas avulsas</span></div>`:`<div class="kpi"><b>${esc(brl(R.desp))}</b><span>Despesas lançadas</span></div>
+        <div class="kpi"><b style="color:${R.resultado<0?"var(--danger)":"var(--ok-ink)"}">${esc(brlS(R.resultado))}</b><span>Resultado estimado</span></div>`}
       </div>
       ${R.semCusto?`<div class="msg warn">${R.semCusto} ${R.semCusto===1?"item vendido está":"itens vendidos estão"} sem preço de custo cadastrado, então o custo e o lucro podem estar mais otimistas do que a realidade. Preencha o custo nos produtos ou registre as compras.</div>`:""}
-      <p class="lead" style="margin:-4px 0 16px">Resultado estimado = faturamento − custo das peças usadas − despesas${R.outras?" + receitas avulsas ("+esc(brl(R.outras))+")":""}. Compras de mercadoria do período: ${esc(brl(R.comprasTotal))} (já contam no custo quando a peça é usada). Para ver o dinheiro que entrou e saiu de verdade, use o <a href="#/financeiro">Financeiro</a>.</p>
+      ${mei?`<p class="lead" style="margin:-4px 0 16px">Despesas e compras são da oficina toda. Para ver o resultado, escolha "Todos os CNPJs".</p>`:`<p class="lead" style="margin:-4px 0 16px">Resultado estimado = faturamento − custo das peças usadas − despesas${R.outras?" + receitas avulsas ("+esc(brl(R.outras))+")":""}. Compras de mercadoria do período: ${esc(brl(R.comprasTotal))} (já contam no custo quando a peça é usada). Para ver o dinheiro que entrou e saiu de verdade, use o <a href="#/financeiro">Financeiro</a>.</p>`}
       <div class="dash">
+        ${PC.length?`<div class="card"><h2>Por CNPJ</h2>${tab([["CNPJ"],["Com nota",1],["Sem nota",1],["Total",1]],PC.map(x=>[esc(nomeMei(x.m)),esc(brl(x.com)),esc(brl(x.sem)),`<b>${esc(brl(x.total))}</b>`]))}<p class="sub" style="margin:8px 0 0">Inclui as receitas avulsas. Sem resposta conta como sem nota.</p></div>`:""}
         <div class="card"><h2>Faturamento nos últimos 6 meses</h2><div style="display:flex;align-items:flex-end;gap:10px;height:150px;padding-top:8px">${s6.map(x=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0"><span style="font:600 11px var(--font);color:var(--n-600);white-space:nowrap">${x.f?esc(brl(x.f).replace("R$ ","")):""}</span><div title="${esc(nomeMes(x.m)+": "+brl(x.f))}" style="width:100%;max-width:44px;border-radius:8px 8px 0 0;background:${x.m===mesAtual()?"var(--blue-700)":"var(--cyan-100)"};height:${Math.max(3,Math.round(x.f/mx*100))}px;margin-top:4px"></div><span style="font:500 11px var(--font);color:var(--n-500);margin-top:6px">${esc(nomeMes(x.m).slice(0,3).toLowerCase())}</span></div>`).join("")}</div></div>
         <div class="card"><h2>Por linha</h2>${tab([["Origem"],["Ordens",1],["Faturamento",1],["Ticket médio",1]],[...R.linhas.map(l=>[l.k==="leve"?"Linha leve":"Linha pesada",String(l.n),esc(brl(l.valor)),l.n?esc(brl(r2(l.valor/l.n))):"—"]),["Balcão",String(R.vdP.length),esc(brl(R.fatV)),R.vdP.length?esc(brl(r2(R.fatV/R.vdP.length))):"—"]])}
           <p style="margin:12px 0 0;color:var(--n-600)">${R.prazo==null?"":"Prazo médio entre a entrada e a entrega: <b>"+String(R.prazo).replace(".",",")+" dias</b>. "}Retornos em garantia entre as entregues: <b>${R.retornos}</b>${R.osP.length?" ("+Math.round(R.retornos/R.osP.length*100)+"%)":""}.</p></div>
@@ -2988,23 +3199,25 @@ async function telaRelatorios(v){
         <div class="card"><h2>Peças mais vendidas</h2>${tab([["Peça"],["Qtd",1],["Valor",1],["Lucro",1]],R.pecasG.slice(0,10).map(p=>[esc(p.nome),esc(fmtQtd(p.qtd)),esc(brl(r2(p.valor))),esc(brl(r2(p.valor-p.custo)))]),"Nenhuma peça vendida neste período.")}</div>
         <div class="card"><h2>Melhores clientes</h2>${tab([["Cliente"],["Ordens e vendas",1],["Valor",1]],R.cliG.slice(0,10).map(c=>[esc(nomeCliId(c.k)),String(c.n),esc(brl(r2(c.valor)))]),"Sem movimento neste período.")}</div>
         <div class="card"><h2>Recebido por forma de pagamento</h2>${tab([["Forma"],["Recebimentos",1],["Valor",1]],R.formas.map(f=>[esc(f.k),String(f.n),esc(brl(r2(f.valor)))]),"Nenhum recebimento neste período.")}</div>
-        <div class="card"><h2>Despesas por categoria</h2>${tab([["Categoria"],["Lançamentos",1],["Valor",1]],R.cats.map(c=>[esc(c.k),String(c.n),esc(brl(r2(c.valor)))]),"Nenhuma despesa lançada neste período.")}</div>
+        ${mei?"":`<div class="card"><h2>Despesas por categoria</h2>${tab([["Categoria"],["Lançamentos",1],["Valor",1]],R.cats.map(c=>[esc(c.k),String(c.n),esc(brl(r2(c.valor)))]),"Nenhuma despesa lançada neste período.")}</div>`}
       </div>`;
     v.querySelectorAll("#chips .chip").forEach(b=>b.onclick=()=>{RP.pre=b.dataset.p;if(RP.pre==="outro"&&!RP.ini){const[a,z]=periodoRel();RP.ini=a;RP.fim=z;}desenha();});
+    v.querySelectorAll("#cmeis .chip").forEach(b=>b.onclick=()=>{RP.mei=b.dataset.mei;desenha();});
     const ri=v.querySelector("#ri"),rf=v.querySelector("#rf");
     if(ri){ri.onchange=()=>{RP.ini=ri.value;desenha();};rf.onchange=()=>{RP.fim=rf.value;desenha();};}
-    v.querySelector("#pdfrel").onclick=()=>imprimir(docRelatorio(R,ini,fim,nomeCliId),"size:A4;margin:12mm");
+    v.querySelector("#pdfrel").onclick=()=>imprimir(docRelatorio(R,ini,fim,nomeCliId,mei,PC),"size:A4;margin:12mm");
     v.querySelector("#xl").onclick=async()=>{
       const b=v.querySelector("#xl");b.disabled=true;
       try{
         const X=await carregaXLSX();const wb=X.utils.book_new();
         const add=(n,l)=>X.utils.book_append_sheet(wb,X.utils.json_to_sheet(l.length?l:[{}]),n);
-        add("Resumo",[{Período:dataBR(ini)+" a "+dataBR(fim),Faturamento:R.fat,"Faturamento ordens":R.fatOS,"Faturamento balcão":R.fatV,"Custo das peças":R.custo,"Lucro bruto":R.lucro,Despesas:R.desp,"Receitas avulsas":R.outras,"Resultado estimado":R.resultado,"Ordens entregues":R.osP.length,"Vendas balcão":R.vdP.length,"Retornos em garantia":R.retornos,"Prazo médio (dias)":R.prazo}]);
+        add("Resumo",[{Período:dataBR(ini)+" a "+dataBR(fim),...(temDois()?{CNPJ:mei?nomeMei(mei):"Todos"}:{}),Faturamento:R.fat,"Faturamento ordens":R.fatOS,"Faturamento balcão":R.fatV,"Custo das peças":R.custo,"Lucro bruto":R.lucro,"Receitas avulsas":R.outras,...(mei?{}:{Despesas:R.desp,"Resultado estimado":R.resultado}),"Ordens entregues":R.osP.length,"Vendas balcão":R.vdP.length,"Retornos em garantia":R.retornos,"Prazo médio (dias)":R.prazo}]);
+        if(PC.length)add("Por CNPJ",PC.map(x=>({Nome:nomeMei(x.m),CNPJ:x.m.cnpj?fmtDoc(x.m.cnpj):"","Com nota":x.com,"Sem nota":x.sem,Total:x.total})));
         add("Serviços",R.servG.map(s=>({Serviço:s.k,Vezes:s.n,Quantidade:s.qtd,Valor:r2(s.valor)})));
         add("Peças",R.pecasG.map(p=>({Peça:p.nome,Quantidade:p.qtd,Valor:r2(p.valor),Custo:r2(p.custo),Lucro:r2(p.valor-p.custo)})));
         add("Clientes",R.cliG.map(c=>({Cliente:nomeCliId(c.k),"Ordens e vendas":c.n,Valor:r2(c.valor)})));
         add("Formas de pagamento",R.formas.map(f=>({Forma:f.k,Recebimentos:f.n,Valor:r2(f.valor)})));
-        add("Despesas",R.cats.map(c=>({Categoria:c.k,Lançamentos:c.n,Valor:r2(c.valor)})));
+        if(!mei)add("Despesas",R.cats.map(c=>({Categoria:c.k,Lançamentos:c.n,Valor:r2(c.valor)})));
         X.writeFile(wb,"oficina-relatorio-"+ini+"-a-"+fim+".xlsx");
       }catch(e){toast("Não foi possível gerar a planilha. Confira a internet e tente de novo.");}
       b.disabled=false;
@@ -3037,6 +3250,16 @@ const rotuloOrigem=n=>{
   const x=S.vendas.find(z=>z.id===n.origem_id);return{t:"Venda "+(x?fmtNumOS(x.numero):""),c:x?(x.cliente_nome||""):"",h:"#/vendas/"+n.origem_id};
 };
 let criandoNota=false;
+/* o Bling conectado é de um CNPJ só: não deixa criar nota de um trabalho feito pelo outro CNPJ (o servidor confere de novo) */
+async function confereBling(origem,id){
+  const x=(origem==="os"?S.os:S.vendas).find(z=>z.id===id),mei=x&&meiDe(x);
+  if(!S.cnpjOk||!mei)return;
+  if(mei.sem)throw new Error("Escolha primeiro o CNPJ que faz este trabalho.");
+  if(!mei.cnpj)throw new Error("Preencha o CNPJ de "+nomeMei(mei)+" em Minha empresa.");
+  const st=await chamaBling("status");
+  if(!st.conectado)throw new Error("O Bling ainda não está conectado. Toque em Conectar ao Bling na tela Notas fiscais.");
+  if(dig(st.conta_cnpj)!==mei.cnpj)throw new Error("O Bling conectado é "+(st.conta_cnpj?"do CNPJ "+fmtDoc(st.conta_cnpj):"de uma conta sem CNPJ identificado")+", mas este trabalho é do CNPJ "+fmtDoc(mei.cnpj)+" ("+nomeMei(mei)+"). A nota não foi criada. Emita no emissor deste CNPJ e anote o número aqui.");
+}
 function criarNotaApp(tipo,origem,id,depois,antes){
   if(S.fiscalErro)return erroSheet(S.fiscalErro);
   confirmaP("Criar "+NOME_TIPO_NOTA[tipo]+" no Bling?","O app cria a nota no Bling já preenchida com o cliente e os itens, como rascunho. Nada é enviado para a prefeitura nem para a Sefaz agora: você confere e emite depois, na tela Notas fiscais ou no próprio Bling.","Criar rascunho",async()=>{
@@ -3044,6 +3267,7 @@ function criarNotaApp(tipo,origem,id,depois,antes){
     toast("Criando a nota no Bling… pode levar alguns segundos.");
     try{
       if(antes){const ok=await antes();if(!ok)return;}
+      await confereBling(origem,id);
       const d=await chamaBling("criar",{tipo,origem,id});
       guardaNota(d.nota);
       toast("Rascunho criado no Bling. Confira e emita na tela Notas fiscais.");
@@ -3065,6 +3289,7 @@ function telaFiscal(v){
   v.innerHTML=`<div class="ph"><div><p class="eyebrow">Oficina</p><h1>Notas fiscais</h1></div><div class="actbar"><a class="btn sec" href="https://www.bling.com.br/" target="_blank" rel="noopener">${IC("external-link","sm")} Abrir o Bling</a></div></div>
     ${S.fiscalErro?`<div class="msg err">${esc(S.fiscalErro)}</div>`:`
     <p class="lead">O app prepara as notas e o Bling as emite. Nada é transmitido sem o seu OK: primeiro vira rascunho no Bling.</p>
+    ${temDois()?`<div class="msg info">O Bling conecta uma conta, de um CNPJ só. O app não cria nota no Bling para trabalho feito pelo outro CNPJ: nesse caso, emita no emissor dele e anote o número na ordem ou na venda.</div>`:""}
     <div class="dash"><div class="card" id="cx"><h2>Conexão com o Bling</h2><p>Verificando…</p></div>
       <div class="card" id="cfg"></div></div>
     <div id="pend"></div><div class="sec-h"><h2>Notas criadas</h2></div><div id="lista"></div>`}`;
@@ -3128,7 +3353,7 @@ function telaFiscal(v){
     if(!ns.length){lista.innerHTML=`<div class="empty"><p>Nenhuma nota criada ainda. Abra uma ordem de serviço pronta ou entregue e toque em Criar NFS-e ou NF-e.</p></div>`;return;}
     lista.innerHTML=`<div class="list">${ns.map(n=>{
       const ro=rotuloOrigem(n),st=SIT_NOTA[n.situacao]||SIT_NOTA.outra;
-      return `<div class="item" style="flex-wrap:wrap;align-items:flex-start" data-n="${esc(n.id)}"><span class="avatar">${IC("file-text")}</span><div class="grow"><div class="t">${esc(NOME_TIPO_NOTA[n.tipo])} · <a href="${esc(ro.h)}">${esc(ro.t)}</a></div><div class="d">${esc([ro.c,n.numero&&"nº "+n.numero,dataBR(diaLocal(n.criado_em))].filter(Boolean).join(" · "))}</div></div><span class="badge ${st[1]}">${esc(st[0])}</span><b style="white-space:nowrap">${esc(brl(n.valor))}</b>
+      return `<div class="item" style="flex-wrap:wrap;align-items:flex-start" data-n="${esc(n.id)}"><span class="avatar">${IC("file-text")}</span><div class="grow"><div class="t">${esc(NOME_TIPO_NOTA[n.tipo])} · <a href="${esc(ro.h)}">${esc(ro.t)}</a></div><div class="d">${esc([ro.c,temDois()&&nomeMei(meiDe(n)),n.numero&&"nº "+n.numero,dataBR(diaLocal(n.criado_em))].filter(Boolean).join(" · "))}</div></div><span class="badge ${st[1]}">${esc(st[0])}</span><b style="white-space:nowrap">${esc(brl(n.valor))}</b>
         <div class="actbar" style="width:100%;margin-top:8px"><button class="btn sec sm" data-a="atu" type="button">${IC("refresh-cw","sm")} Atualizar</button>${["rascunho","rejeitada"].includes(n.situacao)?`<button class="btn primary sm" data-a="emi" type="button">Emitir agora</button>`:""}${n.link?`<a class="btn sec sm" href="${esc(n.link)}" target="_blank" rel="noopener">Abrir nota</a>`:""}${["enviando","emitida"].includes(n.situacao)?"":`<button class="btn sec sm" data-a="des" type="button">Descartar</button>`}</div></div>`;}).join("")}</div>`;
     lista.querySelectorAll("[data-n]").forEach(el=>{
       const n=S.notas.find(z=>z.id===el.dataset.n);
@@ -3168,6 +3393,7 @@ function telaBackup(v){
       const X=await carregaXLSX();
       const wb=X.utils.book_new();
       const cn=id=>{const c=cliPorId(id);return c?nomeCli(c):"";};
+      const nCnpj=x=>{const m=meiPorId(x.mei_id);return m?(m.cnpj?fmtDoc(m.cnpj):nomeMei(m)):"";};
       const add=(nome,linhas)=>X.utils.book_append_sheet(wb,X.utils.json_to_sheet(linhas.length?linhas:[{}]),nome);
       add("Clientes",S.clientes.map(c=>({Tipo:TIPOS_CLI[c.tipo]||c.tipo,"Nome / Razão social":c.razao,Fantasia:c.fantasia,"CPF/CNPJ":c.doc,IE:c.ie,Contato:c.contato,Celular:c.celular,Telefone:c.tel,"E-mail":c.email,CEP:c.cep,Endereço:c.endereco,Número:c.numero,Complemento:c.complemento,Bairro:c.bairro,Cidade:c.cidade,UF:c.uf,Observações:c.obs,Origem:c.origem,Ativo:c.ativo?"sim":"não","Criado em":c.criado_em})));
       add("Veículos",S.veiculos.map(x=>({Cliente:cn(x.cliente_id),Placa:fmtPlaca(x.placa),Tipo:nomeTipoVeic(x.tipo),Linha:x.linha,Marca:x.marca,Modelo:x.modelo,Ano:x.ano,Cor:x.cor,Observações:x.obs,"Criado em":x.criado_em})));
@@ -3176,7 +3402,7 @@ function telaBackup(v){
       if(!S.osErro){
         const its=await pagina("of_os_itens");
         const nos=id=>{const x=osPorId(id);return x?x.numero:"";};
-        add("Ordens de serviço",S.os.slice().sort((a,b)=>a.numero-b.numero).map(o=>({"Nº":o.numero,Cliente:cn(o.cliente_id),"Veículo / equipamento":o.veiculo_desc,Linha:o.linha,Tipo:o.tipo==="retorno"?"retorno em garantia":"normal","Retorno da OS":o.os_origem_id?nos(o.os_origem_id):"",Situação:NOME_ST[o.status]||o.status,Entrada:o.entrada_em,Prazo:o.prazo_em,Defeito:o.defeito,Condição:o.condicao,Diagnóstico:o.diagnostico,"Anotações internas":o.obs_internas,Desconto:o.desconto,Total:o.total,"Garantia (dias)":o.garantia_dias,"Garantia até":o.garantia_ate,"Aprovado em":o.aprovado_em,"Aprovado por":o.aprovado_por,"Pronto em":o.pronto_em,"Entregue em":o.entregue_em,"Forma de pagamento":o.forma_pgto,Pago:o.pago?"sim":"não",Vencimento:o.vencimento,"Nota do serviço":o.nota_servico==null?"":o.nota_servico?"sim":"não","Nota das peças":o.nota_pecas==null?"":o.nota_pecas?"sim":"não"})));
+        add("Ordens de serviço",S.os.slice().sort((a,b)=>a.numero-b.numero).map(o=>({"Nº":o.numero,Cliente:cn(o.cliente_id),"Veículo / equipamento":o.veiculo_desc,Linha:o.linha,Tipo:o.tipo==="retorno"?"retorno em garantia":"normal","Retorno da OS":o.os_origem_id?nos(o.os_origem_id):"",Situação:NOME_ST[o.status]||o.status,Entrada:o.entrada_em,Prazo:o.prazo_em,Defeito:o.defeito,Condição:o.condicao,Diagnóstico:o.diagnostico,"Anotações internas":o.obs_internas,Desconto:o.desconto,Total:o.total,"Garantia (dias)":o.garantia_dias,"Garantia até":o.garantia_ate,"Aprovado em":o.aprovado_em,"Aprovado por":o.aprovado_por,"Pronto em":o.pronto_em,"Entregue em":o.entregue_em,"Forma de pagamento":o.forma_pgto,Pago:o.pago?"sim":"não",Vencimento:o.vencimento,"Nota do serviço":o.nota_servico==null?"":o.nota_servico?"sim":"não","Nota das peças":o.nota_pecas==null?"":o.nota_pecas?"sim":"não",...(S.cnpjOk?{CNPJ:nCnpj(o),"Nº da nota do serviço":o.nota_servico_num,"Data da nota do serviço":o.nota_servico_data,"Nº da nota das peças":o.nota_pecas_num,"Data da nota das peças":o.nota_pecas_data}:{})})));
         add("Itens das OS",its.map(i=>({"Nº da OS":nos(i.os_id),Tipo:i.tipo==="produto"?"peça/produto":"serviço",Descrição:i.descricao,Qtd:i.qtd,"Preço unitário":i.preco_unit,Subtotal:r2(i.qtd*i.preco_unit),Ordem:i.ordem})).sort((a,b)=>a["Nº da OS"]-b["Nº da OS"]||a.Ordem-b.Ordem));
       }
       if(!S.estoqueErro){
@@ -3186,15 +3412,16 @@ function telaBackup(v){
         add("Fornecedores",S.fornecedores.map(f=>({Nome:f.nome,"CNPJ/CPF":f.doc,Contato:f.contato,WhatsApp:f.whatsapp,Telefone:f.tel,"E-mail":f.email,Cidade:f.cidade,Observações:f.obs,Ativo:f.ativo?"sim":"não"})));
         add("Compras",S.compras.slice().sort((a,b)=>a.numero-b.numero).map(c=>({"Nº":c.numero,Data:c.data,Fornecedor:c.fornecedor_nome,NF:c.nf,Total:c.total,"Forma de pagamento":c.forma_pgto,Pago:c.pago?"sim":"não",Vencimento:c.vencimento,Observações:c.obs})));
         add("Itens das compras",ci.map(i=>({"Nº da compra":nc(i.compra_id),Descrição:i.descricao,Qtd:i.qtd,"Custo unitário":i.custo_unit,Subtotal:r2(i.qtd*i.custo_unit)})).sort((a,b)=>a["Nº da compra"]-b["Nº da compra"]));
-        add("Vendas balcão",S.vendas.slice().sort((a,b)=>a.numero-b.numero).map(x=>({"Nº":x.numero,Data:x.data,Cliente:x.cliente_nome,Desconto:x.desconto,Total:x.total,"Forma de pagamento":x.forma_pgto,Pago:x.pago?"sim":"não",Vencimento:x.vencimento,"Nota emitida":x.nota_pecas==null?"":x.nota_pecas?"sim":"não",Situação:x.status==="cancelada"?"cancelada":"concluída",Observações:x.obs})));
+        add("Vendas balcão",S.vendas.slice().sort((a,b)=>a.numero-b.numero).map(x=>({"Nº":x.numero,Data:x.data,Cliente:x.cliente_nome,Desconto:x.desconto,Total:x.total,"Forma de pagamento":x.forma_pgto,Pago:x.pago?"sim":"não",Vencimento:x.vencimento,"Nota emitida":x.nota_pecas==null?"":x.nota_pecas?"sim":"não",...(S.cnpjOk?{CNPJ:nCnpj(x),"Nº da nota":x.nota_pecas_num,"Data da nota":x.nota_pecas_data}:{}),Situação:x.status==="cancelada"?"cancelada":"concluída",Observações:x.obs})));
         add("Itens das vendas",vi.map(i=>({"Nº da venda":nv(i.venda_id),Descrição:i.descricao,Qtd:i.qtd,"Preço unitário":i.preco_unit,"Custo unitário":i.custo_unit,Subtotal:r2(i.qtd*i.preco_unit)})).sort((a,b)=>a["Nº da venda"]-b["Nº da venda"]));
         add("Movimentos de estoque",mv.sort((a,b)=>String(a.criado_em).localeCompare(b.criado_em)).map(m=>({Data:m.criado_em,Produto:pn(m.produto_id),Quantidade:m.qtd,"Custo unitário":m.custo_unit,Origem:ORIGEM_MOV[m.origem]||m.origem,Observação:m.obs})));
       }
       if(!S.fiscalErro)add("Notas fiscais",S.notas.slice().sort((a,b)=>String(a.criado_em).localeCompare(b.criado_em)).map(n=>({Tipo:n.tipo==="nfe"?"NF-e":"NFS-e",Origem:n.origem==="os"?"ordem de serviço":"venda",Número:n.numero,Situação:(SIT_NOTA[n.situacao]||[n.situacao])[0],Valor:n.valor,Link:n.link,"Criada em":n.criado_em})));
-      if(!S.finErro)add("Lançamentos",S.lanc.slice().sort((a,b)=>String(a.data).localeCompare(b.data)).map(l=>({Tipo:l.tipo==="receita"?"receita":"despesa",Descrição:l.descricao,Categoria:l.categoria,Valor:l.valor,Vencimento:l.data,Pago:l.pago?"sim":"não","Pago em":l.pago_em,Forma:l.forma_pgto,Observações:l.obs})));
+      if(!S.finErro)add("Lançamentos",S.lanc.slice().sort((a,b)=>String(a.data).localeCompare(b.data)).map(l=>({Tipo:l.tipo==="receita"?"receita":"despesa",Descrição:l.descricao,Categoria:l.categoria,Valor:l.valor,Vencimento:l.data,Pago:l.pago?"sim":"não","Pago em":l.pago_em,Forma:l.forma_pgto,...(S.cnpjOk?{CNPJ:l.tipo==="receita"?nCnpj(l):""}:{}),Observações:l.obs})));
       const e=S.empresa||{};
       try{const pt=await pagina("of_patrimonio");add("Caixa, bens e empréstimos",pt.map(x=>({Tipo:x.tipo,Descrição:x.descricao,Valor:x.valor,Data:x.data})));}catch(err){}
-      if(S.meiForaOk)add("MEI fora da oficina",S.meiFora.map(f=>({Descrição:f.descricao,"Valor por mês":f.valor,"Primeiro mês":f.inicio,"Último mês":f.fim,"Com nota":f.com_nota?"sim":"não"})));
+      if(S.meiForaOk)add("MEI fora da oficina",S.meiFora.map(f=>({Descrição:f.descricao,"Valor por mês":f.valor,"Primeiro mês":f.inicio,"Último mês":f.fim,"Com nota":f.com_nota?"sim":"não",...(S.cnpjOk?{CNPJ:nCnpj(f)}:{})})));
+      if(S.cnpjOk)add("CNPJs",S.meis.map(m=>({"Nome curto":m.apelido,"Razão social":m.razao_social,CNPJ:m.cnpj,Titular:m.titular,IE:m.ie,Abertura:m.abertura,"Limite próprio":m.limite,Telefone:m.telefone,Endereço:m.endereco,"Em uso":m.ativo!==false?"sim":"não"})));
       add("Empresa",[{Nome:e.nome,"Razão social":e.razao_social,CNPJ:e.cnpj,IE:e.ie,Telefone:e.telefone,WhatsApp:e.whatsapp,"E-mail":e.email,CEP:e.cep,Endereço:e.endereco,Número:e.numero,Complemento:e.complemento,Bairro:e.bairro,Cidade:e.cidade,UF:e.uf,"Garantia padrão (dias)":e.garantia_dias,"Termo de garantia":e.termo_garantia,Rodapé:e.rodape}]);
       X.writeFile(wb,"oficina-backup-"+hojeISO()+".xlsx");
       lsSet("of_backup",new Date().toISOString());

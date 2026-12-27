@@ -32,6 +32,9 @@ Sistema de gestão da **Radiadores Banheza** (linha leve e linha pesada).
 - Dados para a nota: na ordem de serviço e na venda, campos prontos para copiar e colar em um emissor de fora.
 - Controle do MEI: anotação de nota emitida, aviso de limite de faturamento e relatório mensal de receitas
   (`supabase-oficina-mei.sql`).
+- Dois CNPJs MEI no mesmo login: cadastro em Minha empresa, escolha em cada ordem e venda, número e data da nota,
+  limite separado (proporcional no ano de abertura), impressos e relatórios por CNPJ
+  (`supabase-oficina-dois-cnpjs.sql`). A escolha é sempre manual e o que é faturado sem nota também conta.
 - Compra pelo XML da nota (NF-e): preenche fornecedor, itens, custos e vencimento e cadastra os produtos novos.
 
 Instalação: veja [SETUP-OFICINA.md](SETUP-OFICINA.md).
