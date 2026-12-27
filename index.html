@@ -406,6 +406,26 @@ function traduz(e){
   if(modoAuth==="nova")return "Não foi possível salvar a senha. Peça um novo link em Esqueci a senha.";
   return "Não foi possível entrar. Confira o e-mail e a senha.";
 }
+/* Link do e-mail "esqueci a senha": o código vem no endereço. Assim que é usado, sai do endereço e do histórico;
+   senão, voltar ou recarregar a página mostraria a tela de senha nova outra vez. */
+const LINK=(()=>{
+  const h=new URLSearchParams(location.hash.slice(1));
+  if(h.has("error_code")||h.has("error_description"))return{vencido:true};
+  return h.get("type")==="recovery"&&h.get("access_token")?{access_token:h.get("access_token"),refresh_token:h.get("refresh_token")||""}:null;
+})();
+const tiraLinkDoEndereco=()=>history.replaceState(null,"",location.pathname);
+async function usarLink(){   // devolve: nova | vencido | rede
+  if(LINK.vencido){tiraLinkDoEndereco();return "vencido";}
+  let erro=null;
+  try{erro=(await supa.auth.setSession(LINK)).error;}catch(e){erro=e;}
+  if(erro&&semRede(erro))return "rede";   // mantém o link no endereço para tentar de novo
+  tiraLinkDoEndereco();
+  return erro?"vencido":"nova";
+}
+async function desistirNovaSenha(){   // sai da conta do link e volta para a tela de entrar
+  try{await supa.auth.signOut({scope:"local"});}catch(e){}
+  $("#i-senha").value="";telaAuth("entrar");
+}
 function telaAuth(m){
   modoAuth=m;aviso("");
   const nova=m==="nova";
@@ -413,7 +433,7 @@ function telaAuth(m){
   $("#a-sub").textContent=nova?"Escolha uma senha nova (mínimo de 8 caracteres).":"Acesso restrito à Radiadores Banheza.";
   $("#f-email").hidden=nova;
   $("#b-go").textContent=nova?"Salvar senha":"Entrar";
-  $("#b-forgot").hidden=nova;
+  $("#b-forgot").textContent=nova?"Voltar para entrar":"Esqueci a senha";
   $("#i-senha").autocomplete=nova?"new-password":"current-password";
   $("#i-senha").placeholder=nova?"Nova senha":"Sua senha";
   show("v-auth");
@@ -480,12 +500,18 @@ function carregaApp(){
 /* ===================== início do aplicativo ===================== */
 async function iniciar(){
   if(!window.supabase){telaAuth("entrar");return aviso("Não foi possível carregar o aplicativo. Verifique a internet e recarregue a página.");}
-  supa=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  supa=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:!LINK}});
   $("#a-form").addEventListener("submit",enviarAuth);
-  $("#b-forgot").onclick=esqueci;
+  $("#b-forgot").onclick=()=>modoAuth==="nova"?desistirNovaSenha():esqueci();
   supa.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY")telaAuth("nova");});
   // veio do link "esqueci a senha": mostra a tela de senha nova em vez de abrir o app
-  if(/type=recovery/.test(location.hash+location.search)){telaAuth("nova");return;}
+  if(LINK){
+    const r=await usarLink();
+    telaAuth(r==="nova"?"nova":"entrar");
+    if(r==="rede")aviso("Sem conexão com a internet. Tente de novo.");
+    if(r==="vencido")aviso("Este link venceu ou já foi usado. Entre com a sua senha ou peça um novo em Esqueci a senha.");
+    return;
+  }
   const{data}=await supa.auth.getSession();
   if(data&&data.session)abrirApp(data.session.user);else telaAuth("entrar");
 }
